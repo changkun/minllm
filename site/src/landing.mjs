@@ -2,7 +2,7 @@
 // README's own tables of what gets built and what came out.
 
 import { BASE } from "./base.mjs";
-import { LATERE, shell } from "./layout.mjs";
+import { BOOK, LATERE, shell } from "./layout.mjs";
 import { REPO, phases, stages } from "./structure.mjs";
 
 // The sections of the README by their headings.
@@ -30,11 +30,16 @@ function map(notes) {
 // section: the element of an interactive figure, as the notes have it.
 export function landing(readme, notes, render, labs, section) {
   const s = sections(readme);
-  const intro = s.intro.split("\n\n").filter((p) => p.trim() && !p.startsWith("#") && !p.startsWith("!["));
+  // The README opens with the book's name as its heading and the subtitle as
+  // the line below it; the two paragraphs after them are the introduction.
+  const name = s.intro.match(/^# (.+)$/m)[1];
+  const [subtitle, ...intro] = s.intro.split("\n\n").filter((p) => p.trim() && !p.startsWith("#") && !p.startsWith("!["));
+  if (name !== BOOK || subtitle.includes("\n") || subtitle.length > 60) throw new Error("README.md: the first heading is the book's name and the line below it the subtitle");
   const part = (name) => render(s[name].replace(/^### /gm, "### "), "").html;
   const body = `<main class="landing">
 <section class="hero">
-<h1>A language model, from raw text to a served, post-trained model, on a laptop</h1>
+<h1>${name}</h1>
+<p class="subtitle">${subtitle.trim()}</p>
 <p class="byline">By <a href="https://changkun.de">Changkun Ou</a>, ${LATERE}</p>
 ${render(intro.slice(0, 2).join("\n\n"), "").html}
 <p class="hero-actions"><a class="button primary" href="${BASE}${stages[0].slug}/">Start at stage 1</a> <a class="button" href="${BASE}films/">Watch the films</a> <a class="button" href="#try-generate">Run the model here</a> <a class="button" href="${BASE}code/">Read the code</a> <a class="button" href="${REPO}">GitHub</a></p>
@@ -65,6 +70,6 @@ ${part("Two models")}
 ${part("Related work")}
 </section>
 </main>`;
-  return shell({ title: "minllm · a minimal pipeline for making a language model", description: "From raw text to a tokenizer, a pretrained model, inference, fine-tuning, RLHF and RLVR, on a laptop and written to be read.", current: null, body });
+  return shell({ title: `${name}: ${subtitle.trim()}`, description: "From raw text to a tokenizer, a pretrained model, inference, fine-tuning, RLHF and RLVR, on a laptop and written to be read.", current: null, body });
 }
 

@@ -1,7 +1,9 @@
-# minllm
+# A Language Model from Scratch
 
-A minimal pipeline for making a language model, small enough to run on a
-laptop and written to be read. It goes from raw text to a tokenizer, a
+The Whole Pipeline, on a Laptop
+
+minllm is a minimal pipeline for making a language model, small enough to run
+on a laptop and written to be read. It goes from raw text to a tokenizer, a
 pretrained model, an inference engine, a fine-tuned chat model, and a model
 post-trained with reinforcement learning, first from human preferences (RLHF)
 and then from verifiable rewards (RLVR), and ends with that model in the
