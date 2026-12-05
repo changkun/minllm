@@ -28,6 +28,12 @@ export function html(tag, attrs = {}, ...children) {
 // it at /src/labs/kit.js, from where the same three steps stop at /.
 const ROOT = new URL("../../../", import.meta.url);
 
+// The site's address as a reader would type it, for the last card of a film:
+// "changkun.de/minllm" or "minllm.latere.site", wherever the page is served.
+// A film rendered to a video is drawn from a server on the rendering machine
+// (tools/render.mjs), and names the site's own domain.
+export const ADDRESS = /^(localhost|127\.0\.0\.1|\[::1\])?$/.test(ROOT.hostname) ? "minllm.latere.site" : (ROOT.host + ROOT.pathname).replace(/\/$/, "");
+
 // A file of the site by its path from that root: /runs/…, /models/…,
 // /tokenizer.json. The figures and the films name what they read this way.
 export async function get(path) {

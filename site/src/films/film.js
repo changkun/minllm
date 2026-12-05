@@ -15,7 +15,7 @@
 // sets it to second t of the scene. The title, the caption, the fades between
 // scenes and the last card are made here.
 
-import { html, json, jsonl, svg } from "../labs/kit.js";
+import { ADDRESS, html, json, jsonl, svg } from "../labs/kit.js";
 import { H, Stage, W, during, show } from "./stage.js";
 
 const TITLE = 2.8; // seconds of the title card
@@ -42,7 +42,7 @@ export async function film(name, about) {
       s.text(W / 2, 300, about.n, { size: 150, weight: 700, anchor: "middle", fill: "s2" });
       s.text(W / 2, 400, about.title, { size: 68, weight: 700, anchor: "middle" });
       if (made.subtitle) s.text(W / 2, 462, made.subtitle, { size: 30, anchor: "middle", fill: "ink2" });
-      s.text(W / 2, 640, "minllm · a language model from raw text, on a laptop", { size: 22, anchor: "middle", fill: "muted" });
+      s.text(W / 2, 640, "A Language Model from Scratch · the whole pipeline, on a laptop", { size: 22, anchor: "middle", fill: "muted" });
       return () => {};
     },
   };
@@ -51,7 +51,7 @@ export async function film(name, about) {
     draw(s) {
       s.text(W / 2, 300, about.next ? "Next" : "That is the pipeline", { size: about.next ? 30 : 54, weight: about.next ? 400 : 700, anchor: "middle", fill: about.next ? "muted" : "ink" });
       if (about.next) s.text(W / 2, 372, about.next, { size: 60, weight: 700, anchor: "middle" });
-      s.text(W / 2, 470, "minllm.latere.site", { size: 30, anchor: "middle", fill: "s1" });
+      s.text(W / 2, 470, ADDRESS, { size: 30, anchor: "middle", fill: "s1" });
       s.text(W / 2, 640, "Changkun Ou, Latere AI", { size: 22, anchor: "middle", fill: "muted" });
       return () => {};
     },
