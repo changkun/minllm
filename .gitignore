@@ -7,3 +7,4 @@ __pycache__/
 .DS_Store
 site/node_modules/
 site/dist/
+site/dist-changkun/
