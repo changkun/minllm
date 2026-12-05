@@ -3,6 +3,7 @@
 // and sends back one token at a time.
 
 import { Tokenizer } from "./bpe.js";
+import { get } from "./kit.js";
 import { Model } from "./model.js";
 import { read } from "./safetensors.js";
 import { distribution } from "./sampling.js";
@@ -21,12 +22,6 @@ const pause = () => new Promise((resolve) => {
   channel.port1.onmessage = resolve;
   channel.port2.postMessage(0);
 });
-
-async function get(path) {
-  const response = await fetch(path);
-  if (!response.ok) throw new Error(`${path} answered ${response.status}`);
-  return response;
-}
 
 async function load() {
   const [meta, vocabulary, response] = await Promise.all([get(`${DIR}/meta.json`).then((r) => r.json()), get("/tokenizer.json").then((r) => r.json()), get(`${DIR}/model.safetensors`)]);

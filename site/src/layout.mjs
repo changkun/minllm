@@ -2,6 +2,7 @@
 // of its sections beside it, and the way on at the foot.
 
 import { ASSETS } from "./assets.mjs";
+import { BASE } from "./base.mjs";
 import { REPO, pages, stages } from "./structure.mjs";
 
 const escape = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
@@ -17,8 +18,8 @@ const ICON = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewB
 export function thread(current) {
   const item = (s) => {
     const here = s.slug === current || (s.leaves || []).some((l) => l.slug === current);
-    const leaves = (s.leaves || []).map((l) => `<a class="leaf${l.slug === current ? " current" : ""}" href="/${l.slug}/" title="${l.n} ${l.short}"><span class="num">${l.n}</span> ${l.short}</a>`).join("");
-    return `<li class="${here ? "here" : ""}"><span class="row"><a class="stage${s.slug === current ? " current" : ""}" href="/${s.slug}/" title="${s.n} ${s.short}"><span class="dot">${s.n}</span><span class="name">${s.short}</span></a></span>${leaves ? `<span class="leaves">${leaves}</span>` : ""}</li>`;
+    const leaves = (s.leaves || []).map((l) => `<a class="leaf${l.slug === current ? " current" : ""}" href="${BASE}${l.slug}/" title="${l.n} ${l.short}"><span class="num">${l.n}</span> ${l.short}</a>`).join("");
+    return `<li class="${here ? "here" : ""}"><span class="row"><a class="stage${s.slug === current ? " current" : ""}" href="${BASE}${s.slug}/" title="${s.n} ${s.short}"><span class="dot">${s.n}</span><span class="name">${s.short}</span></a></span>${leaves ? `<span class="leaves">${leaves}</span>` : ""}</li>`;
   };
   return `<nav class="thread" data-fit="current" aria-label="The pipeline"><ol>${stages.map(item).join("")}</ol></nav>`;
 }
@@ -47,11 +48,11 @@ export function shell({ title, description, current, body }) {
 </head>
 <body>
 <header class="top">
-<a class="brand" href="/" aria-label="minllm, to the start">${MARK}<span>minllm</span></a>
+<a class="brand" href="${BASE}" aria-label="minllm, to the start">${MARK}<span>minllm</span></a>
 ${thread(current)}
 <div class="tools">
-<a class="tool wide" href="/films/">Films</a>
-<a class="tool code" href="/code/">Code</a>
+<a class="tool wide" href="${BASE}films/">Films</a>
+<a class="tool code" href="${BASE}code/">Code</a>
 <button class="tool theme" type="button" aria-label="Change the theme"><span class="theme-name">Light</span></button>
 <a class="tool repo" href="${REPO}">GitHub</a>
 </div>
@@ -90,7 +91,7 @@ ${body}
 }
 
 // A link to a page of the chain, as a button with its number.
-const way = (p, label) => `<a class="way" href="/${p.slug}/"><span class="way-label">${label}</span><span class="way-name"><span class="num">${p.n}</span> ${p.title}</span></a>`;
+const way = (p, label) => `<a class="way" href="${BASE}${p.slug}/"><span class="way-label">${label}</span><span class="way-name"><span class="num">${p.n}</span> ${p.title}</span></a>`;
 
 export function page(note, notes) {
   const index = pages.findIndex((p) => p.slug === note.slug);
@@ -101,7 +102,7 @@ export function page(note, notes) {
     const stageIndex = stages.findIndex((s) => s.slug === (at.kind === "leaf" ? at.parent.slug : at.slug));
     const previous = at.kind === "leaf" ? stages[stageIndex] : stages[stageIndex - 1];
     const next = stages[stageIndex + 1];
-    kicker = `<p class="kicker">${at.kind === "leaf" ? `Side topic of <a href="/${at.parent.slug}/">stage ${at.parent.n}, ${notes[at.parent.slug].title}</a>` : `Stage ${at.n} of ${stages.length}`}</p>`;
+    kicker = `<p class="kicker">${at.kind === "leaf" ? `Side topic of <a href="${BASE}${at.parent.slug}/">stage ${at.parent.n}, ${notes[at.parent.slug].title}</a>` : `Stage ${at.n} of ${stages.length}`}</p>`;
     if (previous) ways.push(way({ ...previous, title: notes[previous.slug].title }, at.kind === "leaf" ? "Back to the stage" : "Previous stage"));
     for (const leaf of at.leaves || []) ways.push(way({ ...leaf, title: notes[leaf.slug].title }, "Side topic of this stage"));
     if (next) ways.push(way({ ...next, title: notes[next.slug].title }, "Next stage"));

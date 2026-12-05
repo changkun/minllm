@@ -23,8 +23,15 @@ export function html(tag, attrs = {}, ...children) {
   return node;
 }
 
-async function get(path) {
-  const response = await fetch(path);
+// The root of the site, wherever it is served: this file is at
+// <root>/assets/<hash>/labs/kit.js (src/assets.mjs). tools/render.mjs serves
+// it at /src/labs/kit.js, from where the same three steps stop at /.
+const ROOT = new URL("../../../", import.meta.url);
+
+// A file of the site by its path from that root: /runs/…, /models/…,
+// /tokenizer.json. The figures and the films name what they read this way.
+export async function get(path) {
+  const response = await fetch(new URL(path.replace(/^\//, ""), ROOT));
   if (!response.ok) throw new Error(`${path} answered ${response.status}`);
   return response;
 }

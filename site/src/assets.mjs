@@ -8,6 +8,8 @@ import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { BASE } from "./base.mjs";
+
 const src = dirname(fileURLToPath(import.meta.url));
 
 // What is served, by its path below the address.
@@ -16,4 +18,7 @@ export const assets = ["style.css", "site.js", ...files("labs"), ...files("films
 
 const hash = createHash("sha256");
 for (const path of assets) hash.update(path).update(readFileSync(join(src, path)));
-export const ASSETS = `/assets/${hash.digest("hex").slice(0, 10)}`;
+// Where the files are below the site's root, and their address. labs/kit.js
+// counts on this depth to find the root from its own address.
+export const SHELF = `assets/${hash.digest("hex").slice(0, 10)}`;
+export const ASSETS = `${BASE}${SHELF}`;

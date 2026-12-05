@@ -1,6 +1,7 @@
 // The landing page: what the repository is, the pipeline as a map, and the
 // README's own tables of what gets built and what came out.
 
+import { BASE } from "./base.mjs";
 import { LATERE, shell } from "./layout.mjs";
 import { REPO, phases, stages } from "./structure.mjs";
 
@@ -19,8 +20,8 @@ function sections(readme) {
 // The map: two rows of stages by phase, each a link, with the side topics below.
 function map(notes) {
   const box = (s) => {
-    const leaves = (s.leaves || []).map((l) => `<a class="map-leaf" href="/${l.slug}/"><span class="num">${l.n}</span> ${l.short}</a>`).join("");
-    return `<li><a class="map-stage" href="/${s.slug}/"><span class="num">${s.n}</span><span class="map-name">${s.short}</span></a>${leaves}</li>`;
+    const leaves = (s.leaves || []).map((l) => `<a class="map-leaf" href="${BASE}${l.slug}/"><span class="num">${l.n}</span> ${l.short}</a>`).join("");
+    return `<li><a class="map-stage" href="${BASE}${s.slug}/"><span class="num">${s.n}</span><span class="map-name">${s.short}</span></a>${leaves}</li>`;
   };
   const labels = phases.map((p) => `<p class="map-label" style="grid-column:${p.from + 1}/${p.to + 1}">${p.label}</p>`).join("");
   return `<div class="map-labels">${labels}</div><ol class="map-row">${stages.map(box).join("")}</ol>`;
@@ -36,7 +37,7 @@ export function landing(readme, notes, render, labs, section) {
 <h1>A language model, from raw text to a served, post-trained model, on a laptop</h1>
 <p class="byline">By <a href="https://changkun.de">Changkun Ou</a>, ${LATERE}</p>
 ${render(intro.slice(0, 2).join("\n\n"), "").html}
-<p class="hero-actions"><a class="button primary" href="/${stages[0].slug}/">Start at stage 1</a> <a class="button" href="/films/">Watch the films</a> <a class="button" href="#try-generate">Run the model here</a> <a class="button" href="/code/">Read the code</a> <a class="button" href="${REPO}">GitHub</a></p>
+<p class="hero-actions"><a class="button primary" href="${BASE}${stages[0].slug}/">Start at stage 1</a> <a class="button" href="${BASE}films/">Watch the films</a> <a class="button" href="#try-generate">Run the model here</a> <a class="button" href="${BASE}code/">Read the code</a> <a class="button" href="${REPO}">GitHub</a></p>
 </section>
 <section class="map" aria-label="The pipeline">
 ${map(notes)}
@@ -48,8 +49,8 @@ ${section(labs.find((lab) => lab.name === "generate"))}
 </section>
 <section class="tries" aria-label="Interactive figures">
 <p class="tries-title">Try it in the browser</p>
-${labs.map((lab) => `<a class="button" href="/${lab.note}/#try-${lab.name}"><span class="num">${notes[lab.note].n}</span> ${lab.title}</a>`).join("\n")}
-<a class="button" href="/interactive/">All on one page</a>
+${labs.map((lab) => `<a class="button" href="${BASE}${lab.note}/#try-${lab.name}"><span class="num">${notes[lab.note].n}</span> ${lab.title}</a>`).join("\n")}
+<a class="button" href="${BASE}interactive/">All on one page</a>
 </section>
 <section class="prose landing-prose">
 <h2 id="stages">What gets built</h2>
