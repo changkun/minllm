@@ -340,8 +340,8 @@ select { padding: 5px 8px; border: 1px solid var(--axis); border-radius: 6px; ba
 
 /* ----------------------------------------------------------------- landing */
 
-.hero h1 { max-width: 22em; font-size: 34px; text-wrap: balance; }
-.hero p { max-width: 46em; margin: 10px 0; color: var(--ink2); font-size: 17px; }
+.hero h1 { font-size: 34px; text-wrap: balance; }
+.hero p { margin: 10px 0; color: var(--ink2); font-size: 17px; }
 .hero .subtitle { margin: 2px 0 8px; font-size: 20px; }
 .hero .byline { margin: 0 0 14px; font-size: 14px; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px !important; }
@@ -363,12 +363,12 @@ select { padding: 5px 8px; border: 1px solid var(--axis); border-radius: 6px; ba
   .map-row li:not(:last-child)::after { display: none; }
   .hero h1 { font-size: 27px; }
 }
-.landing-lab { max-width: 900px; margin: 22px 0 0; }
+/* Every block of the landing page runs to the same right edge as the map of the pipeline. */
+.landing-lab { margin: 22px 0 0; }
 .landing-lab .lab { margin-top: 8px; }
 .tries { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 26px 0 8px; }
 .tries-title { margin: 0 6px 0 0; color: var(--ink2); font-size: 14px; font-weight: 600; }
 .tries .button { font-size: 13px; padding: 5px 10px; }
-.landing-prose { max-width: 900px; }
 
 .foot { margin-top: 24px; padding: 20px 24px 32px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
 .foot p { max-width: 1120px; margin: 4px auto; }
