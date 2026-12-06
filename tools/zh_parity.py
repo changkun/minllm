@@ -19,8 +19,8 @@ Errors (exit status 1):
   - code: a fenced or indented code block that differs in anything but a comment. A comment is the
     text after "#" (after "//" in js/ts/go/c), or, in a line with no such mark, the text after a
     run of three or more spaces, which may change only into text that contains Chinese; in a
-    block without a language (a listing of folders) two spaces are such a run, and a line that
-    begins with three or more spaces continues the note of the line above;
+    block without a language of the landing text (its listing of folders) two spaces are such
+    a run, and a line that begins with three or more spaces continues the note of the line above;
   - inline code: a `span` missing or added in a block. One addition is expected: a piece of text the
     model reads or writes, which the English writes in straight quotes in prose (" Tom"), is a code
     span with the same quotes in Chinese (`" Tom"`), because the site's Chinese spacing drops a space
@@ -430,11 +430,16 @@ def compare_code(rep, eb, zb):
         rep.error(zb.line, eb.line, f'code block has {len(zb.lines)} lines, the original {len(eb.lines)}')
     off_z = zb.line + (1 if zb.info.startswith('fence') else 0)
     off_e = eb.line + (1 if eb.info.startswith('fence') else 0)
+    # Only the landing text has a listing of folders. In a note a block without a language is
+    # the output of a program, whose columns are also set apart by two spaces: it stays as it is.
+    listing = not lang and rep.zh.rel == 'README.zh.md'
     note = False
     for k, (el, zl) in enumerate(zip(eb.lines, zb.lines)):
-        if not code_line_ok(el, zl, lang, note):
+        # 'text' stands for a block without a language that is no listing: the rule of a block
+        # with a language applies to it (a gap of three spaces, the comment mark "#").
+        if not (code_line_ok(el, zl, '', note) if listing else code_line_ok(el, zl, lang or 'text', False)):
             rep.error(off_z + k, off_e + k, f'code line differs outside a comment:\n      en: {el}\n      zh: {zl}')
-        note = not lang and bool(GAP.search(el) or (note and LEAD.match(el)))
+        note = listing and bool(GAP.search(el) or (note and LEAD.match(el)))
 
 
 def table_rows(block):
