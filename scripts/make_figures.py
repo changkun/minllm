@@ -2906,7 +2906,7 @@ ZH = {
     "The size is that of the weight file. At 5 and 6 bits the weights were rounded in memory and no file was written.": "大小指权重文件的大小。5 位和 6 位的权重在内存中舍入，没有写出文件。",
     # quant-speed
     "Where quantization pays": "量化在哪里划算",
-    "Generating with the 0.5B model. This repository expands packed weights for every token, and MLX does not.": "用 0.5B 模型生成。本仓库每生成一个 token 都要解包压缩的权重，MLX 不这样做。",
+    "Generating with the 0.5B model. This repository expands packed weights for every token, and MLX does not.": "用 0.5B 模型生成。本仓库每生成一个 token 都要把打包的权重解包，MLX 不这样做。",
     "this repository": "本仓库",
     "Tokens per second, one sequence": "每秒 token 数，一个序列",
     "Memory at its peak, GB": "内存峰值，GB",
