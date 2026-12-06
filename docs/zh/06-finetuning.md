@@ -87,7 +87,7 @@ uv run scripts/chat.py --model out/sft-words --prompt "Write a short story using
 
 ### 0.5B 模型用两种方式学 GSM8K
 
-900 步，每步 8 道题，约为训练集的一轮；一次用 LoRA，一次训练全部权重。
+900 步，每步 8 道题，约等于把训练集过一遍；一次用 LoRA，一次训练全部权重。
 
 ![两次运行的留出题目上的损失、训练的权重数、用时、内存和文件大小](figures/finetuning-gsm8k.svg)
 

@@ -50,7 +50,7 @@ Results
 **5. 重复内容。** 分三种，每种各需一种方法。
 
 - *同一个页面出现两次。* `prepare.digest` 对页面的文本计算哈希，计算前忽略大小写和空白。有 1,480 个页面与它之前的某个页面完全重复。
-- *几乎相同的页面。* 两个页面只差一个日期或一个名字，哈希值就不同了。`prepare.MinHash` 给每个页面一个由 128 个数组成的签名（signature），使两个签名中取值相同的数所占的比例，能够估计两个页面共有的五词串（five-word runs，即 shingles）所占的比例。51,052 个签名两两比较，要比较 13 亿次。`prepare.near_duplicates` 把每个签名切成 16 段（band），只比较至少有一整段完全一致的页面；相似度为 80% 的两个页面，有 95% 的概率满足这一条件。有 1,149 个页面是近似重复。
+- *几乎相同的页面。* 两个页面只差一个日期或一个名字，哈希值就不同了。`prepare.MinHash` 给每个页面一个由 128 个数组成的签名（signature），使两个签名中取值相同的数所占的比例，能够估计两个页面共有的五词串（five-word runs）所占的比例。51,052 个签名两两比较，要比较 13 亿次。`prepare.near_duplicates` 把每个签名切成 16 段（band），只比较至少有一整段完全一致的页面；相似度为 80% 的两个页面，有 95% 的概率满足这一条件。有 1,149 个页面是近似重复。
 - *许多页面上的同一行。* 两个页面都以同一句关于 Cookie 的话结尾，并不因此就算作重复。`prepare.repeated_lines` 找出超过两个页面共有的行，这里有 8,252 行，并把它们从所有页面中删去。`"Save my name, email, and website in this browser for the next time I comment."` 出现在 49,903 个页面中的 1,965 个上，`"Choosing a selection results in a full page refresh."` 出现在 1,503 个上。
 
 ![每一步之后剩下的字符数](figures/data-funnel.svg)
