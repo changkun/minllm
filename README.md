@@ -230,7 +230,11 @@ site/        the website: the notes and the code as pages, a film per chapter an
              figures that read runs/, and the story model in JavaScript, tested against the
              Python one. site/tools/render.mjs renders the films to video files.
              SITE_BASE=/minllm/ builds it for a path below a domain, and site/Makefile
-             publishes that build at changkun.de/minllm/
+             publishes that build at changkun.de/minllm/. A Chinese edition goes under zh/,
+             from docs/zh/ and README.zh.md as far as they exist: the build names what is
+             missing, and STRICT_ZH=1 makes that an error. tools/zh_parity.py checks a
+             Chinese page against the structure of its original, and site/tools/shots.mjs
+             draws pages at the widths to look at
 runs/        the results the notes quote: logs and benchmarks, the source of every number and
              figure. Your own runs write the same files to out/runs/
 data/, out/  downloads and checkpoints, not in git
