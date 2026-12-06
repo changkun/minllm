@@ -1,5 +1,7 @@
 // The code of the repository as pages: every Python file with its lines
-// numbered, the notes that explain it, and a list of all files.
+// numbered, the notes that explain it, and a list of all files. The code
+// pages are one set in English for both editions: a Chinese note links to
+// them, and their few words stay here.
 
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -34,18 +36,18 @@ function summary(source, path, files) {
   return text.length > 190 ? `${text.slice(0, 187).replace(/\s\S*$/, "")}…` : text;
 }
 
-export function codePage({ path, source, code, notes: explained }, notes) {
+export function codePage({ path, source, code, notes: explained }, ed) {
   const lines = source.split("\n").length - 1;
   const where = explained.length ? `<p class="kicker">Explained in ${explained.map((n) => `<a href="${BASE}${n.slug}/">${n.n} ${n.title}</a>`).join(", ")}</p>` : `<p class="kicker"><a href="${BASE}code/">All code</a></p>`;
   const html = `<p class="code-actions"><a class="button" href="${BASE}code/">All files</a> <a class="button" href="${REPO}/blob/main/${path}">View on GitHub</a> <span class="lab-note">${lines.toLocaleString("en")} lines</span></p>\n<div class="code-file">${code}</div>`;
-  return page({ slug: null, title: path, kicker: where, files: "", html, headings: [], wide: true }, notes);
+  return page({ slug: null, title: path, kicker: where, files: "", html, headings: [], wide: true }, ed);
 }
 
-export function codeIndex(files, notes) {
+export function codeIndex(files, ed) {
   const groups = DIRECTORIES.map(([dir, what]) => {
     const rows = files.filter((f) => f.path.startsWith(`${dir}/`)).map((f) => `<tr><td><a href="${BASE}code/${f.path}/"><code>${f.path.slice(dir.length + 1)}</code></a></td><td>${escape(summary(f.source, f.path, files))}</td><td class="count">${(f.source.split("\n").length - 1).toLocaleString("en")}</td></tr>`);
     return `<h2 id="${dir}"><code>${dir}/</code></h2>\n<p>${what}.</p>\n<div class="table-frame"><table class="table code-list"><thead><tr><th>File</th><th>What it is</th><th>Lines</th></tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
   });
   const html = `<p>Every Python file of the repository, readable here. The notes link to these pages, and each page links back to the notes that explain it.</p>\n${groups.join("\n")}`;
-  return page({ slug: null, title: "Code", files: "", html, headings: DIRECTORIES.map(([dir]) => ({ id: dir, text: `${dir}/` })) }, notes);
+  return page({ slug: null, title: "Code", files: "", html, headings: DIRECTORIES.map(([dir]) => ({ id: dir, text: `${dir}/` })) }, ed);
 }

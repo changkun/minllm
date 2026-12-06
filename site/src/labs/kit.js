@@ -70,3 +70,13 @@ export function choice(label, options, value, onchange) {
 }
 
 export const percent = (v, digits = 0) => `${(100 * v).toFixed(digits)}%`;
+
+// The words of a figure in the language of its page. A figure keeps its
+// words in a table at the top of its module, { en: {...}, zh: {...} } with
+// the same keys (as src/words.js does for the site), and asks for its table
+// when it is mounted: a Chinese page says lang="zh-CN", and anything else,
+// a worker or a film among them, gets English. Text that the figure shows as
+// data (a prompt, a token, what the model wrote) is not in the table and
+// stays as it is.
+export const lang = () => (String(globalThis.document?.documentElement?.lang || "").startsWith("zh") ? "zh" : "en");
+export const words = (table) => table[lang()];

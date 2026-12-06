@@ -1,7 +1,9 @@
 # The site at a second address, changkun.de/minllm/. The Latere app builds it
 # into dist/ for the root of minllm.latere.site (latere-app.yaml); this build
 # starts every address with /minllm/ and goes to a directory of its own, so
-# that the two never mix. It is built from the working tree.
+# that the two never mix. It is built from the working tree, with the Chinese
+# edition under zh/ when docs/zh/ or README.zh.md has any of it; STRICT_ZH=1
+# make site stops unless all of it is there (build.mjs).
 
 HOST ?= changkunde
 DEST ?= /www/changkun.de/minllm/

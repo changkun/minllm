@@ -1,11 +1,15 @@
 // The page's own behavior: the theme, the interactive figures, the films,
 // figures that open large, and the section being read in the list beside a
-// note.
+// note. What it writes is in the words of the page's language (words.js).
+
+import { WORDS, pageLang } from "./words.js";
+
+const root = document.documentElement;
+const words = WORDS[pageLang(root.lang)];
 
 // ------------------------------------------------------------------ theme
 
-const root = document.documentElement;
-const names = { light: "Light", dark: "Dark", auto: "Auto" };
+const names = words.header.themes;
 const system = matchMedia("(prefers-color-scheme: dark)");
 
 function applyTheme(choice) {
@@ -35,12 +39,12 @@ for (const lab of document.querySelectorAll("[data-lab]")) {
       return module.default(body);
     })
     .catch((error) => {
-      body.textContent = `This figure could not be loaded: ${error.message}`;
+      body.textContent = words.lab.failed(error.message);
     });
   const large = lab.querySelector(".lab-large");
   large?.addEventListener("click", () => {
     const on = lab.classList.toggle("large");
-    large.textContent = on ? "Close" : "Enlarge";
+    large.textContent = on ? words.lab.close : words.lab.enlarge;
     document.body.style.overflow = on ? "hidden" : ""; // the page behind it stays where it is
   });
 }
@@ -51,6 +55,7 @@ document.addEventListener("keydown", (event) => {
 // ------------------------------------------------------------------ films
 
 // A film is loaded when it comes near the window: the page of all films has fourteen.
+// The films are in English, and only English pages have them.
 const near = new IntersectionObserver(
   (entries) => {
     for (const { target, isIntersecting } of entries) {
