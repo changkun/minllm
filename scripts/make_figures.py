@@ -2699,7 +2699,7 @@ ZH = {
     "Both GRPO runs: 60 iterations of 8 training problems with 8 replies each, starting from the model above them.": "两次 GRPO 运行：60 次迭代，每次 8 道训练题，每道题 8 个回答，都从上一行的模型出发。",
     # reasoning-curves
     "GRPO from the published model, with room to think": "从公开模型出发、给足思考空间的 GRPO",
-    "Stage 9's exercise 7: LoRA, a KL penalty of 0.05 towards the published model, replies of up to 512 tokens.": "第 9 阶段的习题 7：LoRA，相对公开模型施加 0.05 的 KL 惩罚，回答最多 512 个 token。",
+    "Stage 9's exercise 7: LoRA, a KL penalty of 0.05 towards the published model, replies of up to 512 tokens.": "第 9 阶段的练习 7：LoRA，相对公开模型施加 0.05 的 KL 惩罚，回答最多 512 个 token。",
     "from the published model, 512 tokens": "从公开模型出发，512 个 token",
     "stage 9: from the fine-tuned model, 256": "第 9 阶段：从微调后的模型出发，256",
     "Tokens per sampled reply": "每个采样回答的 token 数",
