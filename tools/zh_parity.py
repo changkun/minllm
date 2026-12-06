@@ -18,7 +18,9 @@ Errors (exit status 1):
     (the Chinese page has one paragraph for each English one; a list has as many items);
   - code: a fenced or indented code block that differs in anything but a comment. A comment is the
     text after "#" (after "//" in js/ts/go/c), or, in a line with no such mark, the text after a
-    run of three or more spaces, which may change only into text that contains Chinese;
+    run of three or more spaces, which may change only into text that contains Chinese; in a
+    block without a language (a listing of folders) two spaces are such a run, and a line that
+    begins with three or more spaces continues the note of the line above;
   - inline code: a `span` missing or added in a block. One addition is expected: a piece of text the
     model reads or writes, which the English writes in straight quotes in prose (" Tom"), is a code
     span with the same quotes in Chinese (`" Tom"`), because the site's Chinese spacing drops a space
@@ -394,7 +396,12 @@ def split_comment(line, lang):
     return line, None
 
 
-def code_line_ok(en, zh, lang):
+GAP = re.compile(r'(?<=\S)[ \t]{2,}(?=\S)')
+LEAD = re.compile(r'^[ \t]{3,}(?=\S)')
+
+
+def code_line_ok(en, zh, lang, cont=False):
+    """cont: the line above carries a note, so a line that begins with a gap continues it."""
     if en == zh:
         return True
     ec, ecom = split_comment(en, lang)
@@ -402,7 +409,13 @@ def code_line_ok(en, zh, lang):
     if ecom is not None and zcom is not None and ec == zc:
         return True
     # A note written after a wide gap, with no comment mark: may change only into Chinese text.
-    for m in re.finditer(r'(?<=\S)[ \t]{3,}(?=\S)', en):
+    # In a block without a language (a listing of folders) two spaces are a gap as well, and a
+    # line that begins with three or more spaces continues the note of the line above it.
+    # Without a note above it such a line is code or output and may not change.
+    gaps = list(re.finditer(r'(?<=\S)[ \t]{3,}(?=\S)', en)) if lang else list(GAP.finditer(en))
+    if cont and not lang and LEAD.match(en):
+        gaps.append(LEAD.match(en))
+    for m in gaps:
         head = en[:m.end()]
         if zh.startswith(head) and HAN.search(zh[m.end():]):
             return True
@@ -417,9 +430,11 @@ def compare_code(rep, eb, zb):
         rep.error(zb.line, eb.line, f'code block has {len(zb.lines)} lines, the original {len(eb.lines)}')
     off_z = zb.line + (1 if zb.info.startswith('fence') else 0)
     off_e = eb.line + (1 if eb.info.startswith('fence') else 0)
+    note = False
     for k, (el, zl) in enumerate(zip(eb.lines, zb.lines)):
-        if not code_line_ok(el, zl, lang):
+        if not code_line_ok(el, zl, lang, note):
             rep.error(off_z + k, off_e + k, f'code line differs outside a comment:\n      en: {el}\n      zh: {zl}')
+        note = not lang and bool(GAP.search(el) or (note and LEAD.match(el)))
 
 
 def table_rows(block):
