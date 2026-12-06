@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
 
 import { labs } from "../src/labs.mjs";
 import { CODE, LANGS, WORDS } from "../src/words.js";
-import { githubSlug, keepShortCells, tighten } from "../src/zh.mjs";
+import { githubSlug, keepLastLine, keepShortCells, tighten } from "../src/zh.mjs";
 
 const site = join(dirname(fileURLToPath(import.meta.url)), "..");
 const repo = join(site, "..");
@@ -298,4 +298,16 @@ test("with no Chinese text in the repository there is no Chinese edition", () =>
     const html = readFileSync(join(bare.dist, page), "utf8");
     assert.ok(!html.includes('class="tool lang"') && !html.includes("hreflang"), `${page} names a Chinese page`);
   }
+});
+
+test("a Chinese paragraph does not end on a line of one or two characters", () => {
+  const bound = (text) => `<span style="white-space:nowrap">${text}</span>`;
+  assert.equal(keepLastLine("<p>练习 7 改从公开模型出发。</p>"), `<p>练习 7 改从公开模${bound("型出发。")}</p>`);
+  assert.equal(keepLastLine("<li>llama.cpp 用的 GGUF 文件。</li>"), `<li>llama.cpp 用的 GGUF ${bound("文件。")}</li>`);
+  // An ending with a tag or an entity in it, an English one, and a table cell stay as they are.
+  for (const html of ["<p>见 <code>rl.py</code>。</p>", "<p>写作 a &lt; b。</p>", "<p>protected them. […]</p>", "<td>四个字的格</td>", "<li><p>嵌套的段落在这里。</p>\n</li>".replace("<p>嵌套的段落在这里。</p>", "<p>短。</p>")])
+    assert.equal(keepLastLine(html), html);
+  // A second pass changes nothing more.
+  const once = keepLastLine("<p>这是一个普通的段落。</p>");
+  assert.equal(keepLastLine(once), once);
 });
