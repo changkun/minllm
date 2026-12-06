@@ -56,7 +56,7 @@ What is the capital of France?<|im_end|>
 
 `chat.encode` 把一段对话转成 token id，只有它自己写入的标记才变成控制 token。消息的内容要经过 `encode_ordinary`，也就是第 1 阶段为不可信的文本构建的那个函数。否则，用户可以打出 `<|im_end|>`，然后以系统的口吻接着写下去。`test_chat_encoding` 测试的正是这种情况。
 
-## 是同一个模型吗？
+## 是同一个模型吗
 
 载入时不报错，并不能证明模型算得对。旋转位置编码用错了约定，或者 ε 放错了位置，模型仍然能写出流畅的文本，只是写得更差。所以测试以参考实现 Hugging Face transformers 为对照：
 
