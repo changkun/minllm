@@ -111,7 +111,7 @@ uv run scripts/train.py
 - **第 2,000 步。** `, there was a little girl called Lucy. She was three years old and loved to explore the world. One day, when she was out on a hot day, she was feeling worried. She was getting her mom's help and said she could go outside and play.` 每句话本身都没问题，句子之间的线索却很松散。
 - **第 6,000 步。** `, there was a little girl named Lucy. She had a big, open box. Inside the box, there was a beautiful apron. Lucy loved to wear the apron to help her mom in the garden. One sunny day, Lucy met a friendly ant.`
 
-训练结束后，`uv run scripts/sample.py` 会写出完整的故事。你自己的运行会写出不同的故事；下面这则是三则中的第二则，再下面一则是第一则，都保存在 `runs/samples/` 中。
+训练结束后，`uv run scripts/sample.py` 会写出完整的故事。你自己的运行会写出不同的故事；这里的两则都保存在 `runs/samples/` 中：下面这则是那次运行写出的三则中的第二则，再往下换了提示词的那则是第一则。
 
 > Once upon a time, there was a little bird named Tim. Tim loved to sing and
 > play all day. One day, Tim noticed that his tree was not strong. It was
