@@ -226,6 +226,7 @@ minllm/      the library, one concept per file
 scripts/     one entry point per step of the pipeline
 tests/       checks for the claims the notes make
 docs/        one note per stage and side topic, with figures drawn by scripts/make_figures.py
+             (--lang zh draws them with Chinese labels into docs/zh/figures)
 site/        the website: the notes and the code as pages, a film per chapter and interactive
              figures that read runs/, and the story model in JavaScript, tested against the
              Python one. site/tools/render.mjs renders the films to video files.
