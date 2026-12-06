@@ -44,8 +44,13 @@ function measure() {
     range.selectNodeContents(block);
     const lines = [...range.getClientRects()].filter((r) => r.width > 0);
     if (lines.length < 2) continue;
-    const last = Math.max(...lines.map((r) => Math.round(r.bottom)));
-    const width = lines.filter((r) => Math.round(r.bottom) === last).reduce((sum, r) => sum + r.width, 0);
+    // The last line is every box whose middle lies inside the lowest box: a code span is taller
+    // than the text beside it, so its bottom alone does not mark a line of its own.
+    const low = lines.reduce((a, r) => (r.bottom > a.bottom ? r : a));
+    const middle = (r) => (r.top + r.bottom) / 2;
+    if (!lines.some((r) => middle(r) < low.top)) continue;
+    const last = lines.filter((r) => middle(r) > low.top && middle(r) < low.bottom);
+    const width = Math.max(...last.map((r) => r.right)) - Math.min(...last.map((r) => r.left));
     if (width < 2.2 * parseFloat(getComputedStyle(block).fontSize)) short.push(block.textContent.trim().slice(-20));
   }
   return {
