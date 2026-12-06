@@ -399,6 +399,8 @@ select { padding: 5px 8px; border: 1px solid var(--axis); border-radius: 6px; ba
 :root:lang(zh) .prose em { font-style: normal; font-weight: 600; }
 :root:lang(zh) h1, :root:lang(zh) .prose h2, :root:lang(zh) .brand, :root:lang(zh) .lab-title::before { letter-spacing: 0; }
 :root:lang(zh) .prose p, :root:lang(zh) .prose li { text-wrap: pretty; }
+/* The last line of the footer never holds a single character: a link stays in one piece. */
+:root:lang(zh) .foot a { white-space: nowrap; }
 :root:lang(zh) .files { word-break: keep-all; } /* a label of the list under a title stays whole: no line break inside it */
 
 /* Whoever asked their system for less motion gets none here. */
