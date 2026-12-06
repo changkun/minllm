@@ -16,11 +16,11 @@ export const WORDS = {
   },
   zh: {
     block: "块",
-    note: (tokens) => `来自留出故事中的 ${tokens} 个 token，数据在 runs/moe/routing.json 中。每个 token 列在最常把它排在第一选择的那个专家一行，并注明这种情况所占的比例。`,
-    first: (percent, count) => `出现 ${count} 次，其中 ${percent}% 以这个专家为第一选择`,
+    note: (tokens) => `来自留出故事中的 ${tokens} 个 token，数据在 runs/moe/routing.json 中。每个 token 列在最常成为它首选专家的那个专家一行，并注明这种情况所占的比例。`,
+    first: (percent, count) => `出现 ${count} 次，其中 ${percent}% 以这个专家为首选专家`,
     expert: (n) => `专家 ${n}`,
-    byToken: (b) => ["有 ", b, " 的情况下，第一选择的专家只由 token 本身决定"],
-    byPrevious: (b, chance) => ["有 ", b, ` 的情况下，它与前一个 token 的第一选择专家相同（随机水平：${chance}%）`],
+    byToken: (b) => ["有 ", b, " 的情况下，首选专家只由 token 本身决定"],
+    byPrevious: (b, chance) => ["有 ", b, ` 的情况下，它与前一个 token 的首选专家相同（随机水平：${chance}%）`],
   },
 };
 
