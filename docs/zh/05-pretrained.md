@@ -122,7 +122,7 @@ Apple 的 GPU 与机器的其余部分共用内存，所以太大的一步不会
 
 ## 实践中
 
-transformers 中的 `AutoModelForCausalLM.from_pretrained` 和 `AutoTokenizer.from_pretrained`，做的就是这里 `load_model` 和 `load_tokenizer` 做的事，适用于每一种已公开的架构，文件从 Hugging Face Hub 获取。safetensors 已经取代 pickle，成为存储权重的标准格式。要在小机器上做推理，权重会转换成 llama.cpp 的格式 GGUF，其中的数通常量化成每个只有几位。
+transformers 中的 `AutoModelForCausalLM.from_pretrained` 和 `AutoTokenizer.from_pretrained`，做的就是这里 `load_model` 和 `load_tokenizer` 做的事，适用于每一种已公开的架构，文件从 Hugging Face Hub 获取。safetensors 已经取代 pickle，成为存储权重的标准格式。要在小机器上做推理，权重会转换成 llama.cpp 的格式 GGUF，其中的数通常量化成每个几位。
 
 自己动手载入模型，很少有这个必要。但能够做到这一点，你就知道：模型是一组矩阵，加上一条把它们相乘的规则。
 

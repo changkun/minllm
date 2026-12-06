@@ -104,7 +104,7 @@ uv run scripts/train.py
 | 5,000 | 82M | 16.4 | 1.491 | 4.4 |
 | 6,000 | 98M | 19.9 | 1.465 | 4.3 |
 
-最初的 90 秒把损失从 8.4 降到 2.2。其余 18 分钟把它从 2.2 降到 1.47，故事正是在这后一段、较慢的过程中开始变得通顺。下面是其中四次评估时打印的样本，每次都续写 `"Once upon a time"`：
+最初的 90 秒把损失从 8.4 降到 2.2。其余 18 分钟把它从 2.2 降到 1.47，故事就是在这后一段、较慢的过程中开始变得通顺。下面是其中四次评估时打印的样本，每次都续写 `"Once upon a time"`：
 
 - **第 0 步。** `Samonest pow comb stepped green gi touch wouldn wouldn` 这些 token 几乎是均匀采样出来的。
 - **第 500 步。** `, there was a little girl named Lily. She loved to collect things. One day, she found a big box. She opened it and found lots of toys. Lily wanted to show them to her toy store. Lily started to get thermometer.` 开头的套话、人名和语法最先出现。句子之间还没有前后承接。
@@ -185,7 +185,7 @@ uv run scripts/train.py
 - Pascanu、Mikolov 与 Bengio（2012），《[On the difficulty of training Recurrent Neural Networks](https://arxiv.org/abs/1211.5063)》。裁剪梯度的范数。
 - Micikevicius 等（2017），《[Mixed Precision Training](https://arxiv.org/abs/1710.03740)》。用 16 位浮点数训练，权重保留为 32 位。
 - DeepSeek-AI（2024），《[DeepSeek-V3 Technical Report](https://arxiv.org/abs/2412.19437)》。有 6710 亿参数的模型，训练时大部分矩阵乘法用 8 位浮点数。
-- Eldan 与 Li（2023），《[TinyStories: How Small Can Language Models Be and Still Speak Coherent English?](https://arxiv.org/abs/2305.07759)》。TinyStories：足够小、足够简单的语料，只有几百万参数的模型也能用它学会写连贯的文本。
+- Eldan 与 Li（2023），《[TinyStories: How Small Can Language Models Be and Still Speak Coherent English?](https://arxiv.org/abs/2305.07759)》。TinyStories：足够小、足够简单的语料，几百万参数的模型也能用它学会写连贯的文本。
 - Kaplan 等（2020），《[Scaling Laws for Neural Language Models](https://arxiv.org/abs/2001.08361)》。损失怎样随模型规模、数据量和计算量下降，呈幂律（power law）。
 - Hoffmann 等（2022），《[Training Compute-Optimal Large Language Models](https://arxiv.org/abs/2203.15556)》。计算量固定时，怎样在更大的模型和更多的数据之间分配。
 - Karpathy，[nanoGPT](https://github.com/karpathy/nanoGPT)。同样结构的训练循环，用于 GPT-2。
