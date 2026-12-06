@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
 
 import { labs } from "../src/labs.mjs";
 import { CODE, LANGS, WORDS } from "../src/words.js";
-import { githubSlug, tighten } from "../src/zh.mjs";
+import { githubSlug, keepShortCells, tighten } from "../src/zh.mjs";
 
 const site = join(dirname(fileURLToPath(import.meta.url)), "..");
 const repo = join(site, "..");
@@ -111,6 +111,13 @@ test("a Chinese page loses the spaces Chinese does not have, and keeps those of 
   assert.equal(tighten("<p>使用 Claude “Opus” 模型，输出 “yes” 2 次</p>"), "<p>使用 Claude“Opus”模型，输出“yes”2 次</p>");
   // Code is left alone.
   assert.equal(tighten("<p>词元 <code>\" the\"</code> 。</p><pre>中 文</pre>"), "<p>词元 <code>\" the\"</code>。</p><pre>中 文</pre>");
+});
+
+test("a short Chinese table cell stays on one line", () => {
+  assert.equal(keepShortCells("<td>相同</td>"), '<td style="white-space:nowrap">相同</td>');
+  assert.equal(keepShortCells('<td style="text-align:right">第 7 块第 0 头</td>'), '<td style="text-align:right;white-space:nowrap">第 7 块第 0 头</td>');
+  // Longer than eight characters, without Chinese, or with a line break inside: as before.
+  for (const cell of ["<td>在最后一个位置承载最多的头</td>", "<td>0.95</td>", "<td>A vs B</td>", "<td>相同<br>不同</td>"]) assert.equal(keepShortCells(cell), cell);
 });
 
 test("a Chinese heading gets the anchor GitHub gives it", () => {
