@@ -111,3 +111,26 @@ export function tighten(html) {
   }
   return parts.join("");
 }
+
+// A short table cell stays on one line. Chinese may break between any two
+// characters, so a column of short cells beside a column of long ones is
+// squeezed until it shows one character per line, or leaves one character
+// alone on a second line. A cell that holds Chinese and is at most `max`
+// characters wide (a Chinese character or full-width mark counts 1, anything
+// else a half) gets white-space: nowrap; longer cells, cells without Chinese
+// and cells with a line break inside wrap as before. bookkit's pipeline/cjk.ts
+// has the same rule under the key tables.keep.
+export function keepShortCells(html, max = 8) {
+  return html.replace(/<(td|th)(\s[^>]*)?>([\s\S]*?)<\/\1>/g, (whole, tag, attrs = "", inner) => {
+    if (/<(?:br|p|ul|ol|div|pre|table|img|svg)\b/i.test(inner) || /white-space/.test(attrs)) return whole;
+    const text = inner.replace(/<[^>]+>/g, "").replace(/&[a-z#0-9]+;/gi, "x").trim();
+    if (!WIDE.test(text)) return whole;
+    let width = 0;
+    for (const c of text) width += WIDE.test(c) ? 1 : 0.5;
+    if (width > max) return whole;
+    const styled = /\sstyle="[^"]*"/.test(attrs)
+      ? attrs.replace(/(\sstyle=")([^"]*?);?"/, (_, open, css) => `${open}${css};white-space:nowrap"`)
+      : `${attrs} style="white-space:nowrap"`;
+    return `<${tag}${styled}>${inner}</${tag}>`;
+  });
+}
