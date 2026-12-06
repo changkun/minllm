@@ -37,5 +37,5 @@
 <text class="f-ink2" x="119" y="286" font-size="11" text-anchor="middle">用比较训练模型</text>
 <text class="f-muted" x="131" y="200" font-size="11" text-anchor="start">不经过</text>
 <text class="f-muted" x="131" y="214" font-size="11" text-anchor="start">奖励模型</text>
-<text class="f-muted" x="24" y="326" font-size="11" text-anchor="start">两种训练方法都把新模型拴在写出这些故事的模型附近。正是这个约束让它们不走偏。</text>
+<text class="f-muted" x="24" y="326" font-size="11" text-anchor="start">两种训练方法都把新模型拴在写出这些故事的模型附近。就是这个约束让它们不走偏。</text>
 </svg>

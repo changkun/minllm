@@ -2605,7 +2605,7 @@ ZH = {
     "train the model on comparisons": "用比较训练模型",
     "without a": "不经过",
     "reward model": "奖励模型",
-    "Both training methods hold the new model near the one that wrote the stories. That constraint is what keeps them honest.": "两种训练方法都把新模型拴在写出这些故事的模型附近。正是这个约束让它们不走偏。",
+    "Both training methods hold the new model near the one that wrote the stories. That constraint is what keeps them honest.": "两种训练方法都把新模型拴在写出这些故事的模型附近。就是这个约束让它们不走偏。",
     # rlhf-reward
     "The reward model against the taste it never saw": "奖励模型与它从未见过的口味",
     "{n} held-out stories. Trained on {pairs} comparisons, it orders {share} of held-out pairs as the annotator's taste does.": "{n} 个留出故事。奖励模型在 {pairs} 次比较上训练，在 {share} 的留出故事对上，排出的顺序与标注员的口味一致。",
@@ -2673,7 +2673,7 @@ ZH = {
     "What the verifier got, and what it did not ask for": "验证器得到的，和它没有要求的",
     "1,000 sampled stories per model on held-out prompts.": "每个模型在留出提示词上采样 1,000 个故事。",
     "reward only if it ends": "只在写完时给奖励",
-    "what was rewarded": "奖励的正是这一项",
+    "what was rewarded": "奖励的就是这一项",
     "Stories cut off": "被截断的故事",
     "they never end": "故事没有写完",
     # rlvr-gsm8k, rlvr-gsm8k-test
@@ -2876,7 +2876,7 @@ ZH = {
     "1,000 sampled stories per model on held-out prompts, with the models of stage 9 for comparison.": "每个模型在留出提示词上采样 1,000 个故事，并列出第 9 阶段的模型作对比。",
     "GRPO, LoRA with a KL penalty": "GRPO，LoRA 加 KL 惩罚",
     "self-training": "自训练",
-    "what was asked for": "要求的正是这一项",
+    "what was asked for": "要求的就是这一项",
     "1,319 problems, greedy replies, with 95% confidence intervals. Self-training sampled twice the replies of GRPO.": "1,319 道题，贪心解码的回答，带 95% 置信区间。自训练采样的回答是 GRPO 的两倍。",
     "then GRPO": "再做 GRPO",
     "or self-training": "或改做自训练",

@@ -16,7 +16,7 @@
 <text class="f-ink" x="186" y="224" font-size="12" text-anchor="end">自训练</text>
 <path class="f-s1" d="M196 210 H254.9 a4 4 0 0 1 4 4 V224 a4 4 0 0 1 -4 4 H196 Z"/>
 <text class="f-ink" x="266.9" y="224" font-size="12" text-anchor="start">63%</text>
-<text class="f-muted" x="196" y="252" font-size="11" text-anchor="start">要求的正是这一项</text>
+<text class="f-muted" x="196" y="252" font-size="11" text-anchor="start">要求的就是这一项</text>
 <text class="f-ink" x="374" y="88" font-size="12" text-anchor="start" font-weight="600">被截断的故事</text>
 <line class="s-axis" x1="374" y1="100" x2="374" y2="232" stroke-width="1" stroke-linecap="round"/>
 <path class="f-s1" d="M374 108 H375 a4 4 0 0 1 4 4 V122 a4 4 0 0 1 -4 4 H374 Z"/>
