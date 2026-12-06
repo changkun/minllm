@@ -2,12 +2,25 @@
 Draw the figures of the notes into docs/figures/, from the logs in runs/:
 the published record, not a learner's results in out/runs/.
 
-    uv run scripts/make_figures.py
+    uv run scripts/make_figures.py              # docs/figures/
+    uv run scripts/make_figures.py --lang zh    # docs/zh/figures/
 
 The figures are SVG, written out by hand. Drawing them needs no plotting
 library, they stay sharp at any size, and they follow the reader's light or
 dark theme. Every chart reads its numbers from a file in runs/; the diagrams
 are drawn from constants.
+
+--lang zh draws the same figures from the same runs, under the same names,
+for the Chinese edition. The drawing code is the same for both languages:
+every string a figure prints passes through tr(), which with --lang zh looks
+it up in the table ZH near the end of this file, beside its Chinese. A key
+with a {field} is a pattern for a string assembled from numbers and words.
+A string that is not in the table stops the run, and so does an entry that
+no figure used. What is data (tokens, text a model reads or writes) is
+marked Verbatim where it is drawn, and the names the Chinese edition keeps
+in English are listed in KEEP. Without the option tr() returns every string
+as it is, and the English set comes out byte for byte as committed
+(tests/test_figures.py holds both sets to that).
 """
 
 import argparse
@@ -15,12 +28,17 @@ import json
 import math
 import os
 import re
+import sys
+import unicodedata
 from html import escape
 
 parser = argparse.ArgumentParser()
-parser.add_argument("--out", default="docs/figures")
+parser.add_argument("--lang", choices=("en", "zh"), default="en", help="en: the figures of the notes (the default). zh: the same figures in Chinese, for the Chinese edition")
+parser.add_argument("--out", help="the folder to write into: docs/figures, or docs/zh/figures with --lang zh")
 parser.add_argument("--dark", action="store_true", help="draw the dark theme unconditionally, to preview it")
 args = parser.parse_args()
+args.out = args.out or {"en": "docs/figures", "zh": "docs/zh/figures"}[args.lang]
+LANG = args.lang  # a name of its own: some figures below call their own settings args
 
 # Colors by role: the surface, three inks, the grid, and the series hues in a
 # fixed order. Each has a light and a dark value.
@@ -33,6 +51,11 @@ DARK |= dict(s1="#3987e5", s2="#d95926", s3="#199e70")
 def stylesheet():
     rules = lambda colors: "".join(f".f-{k}{{fill:{v}}}.s-{k}{{stroke:{v}}}" for k, v in colors.items())
     font = "text{font-family:system-ui,-apple-system,'Segoe UI',sans-serif}"
+    if LANG == "zh":
+        # Latin letters and digits keep the system face of the English set; the
+        # characters it lacks come from the Chinese face of the reader's system:
+        # macOS and iOS, Windows, then Linux and Android.
+        font = "text{font-family:system-ui,-apple-system,'Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC','Source Han Sans SC','WenQuanYi Micro Hei',sans-serif}"
     if args.dark:
         return font + rules(DARK)
     return font + rules(LIGHT) + "@media(prefers-color-scheme:dark){" + rules(DARK) + "}"
@@ -44,7 +67,25 @@ def n(value):
 
 
 def text_width(s, size):
-    return len(s) * size * 0.56  # close enough for a system sans
+    """The width of a string as a figure prints it, in the language of the set."""
+    s = tr(s)
+    wide = sum(unicodedata.east_asian_width(c) in "WF" for c in s)
+    if not wide:
+        return len(s) * size * 0.56  # close enough for a system sans
+    return (len(s) - wide) * size * 0.56 + wide * size  # a Han character, or a full-width mark, fills its em
+
+
+class Verbatim(str):
+    """Data a figure prints as it is in both languages: a token, text that a model reads or writes, or a name in the code."""
+
+
+class Sense(str):
+    """A string that means another thing here than elsewhere, and is looked up as "string (sense)"."""
+
+    def __new__(cls, s, sense):
+        self = super().__new__(cls, s)
+        self.sense = sense
+        return self
 
 
 class Figure:
@@ -88,6 +129,7 @@ class Figure:
         self.parts.append(f'<circle class="f-{fill}" cx="{n(x)}" cy="{n(y)}" r="{r}" fill-opacity="{opacity}"/>')
 
     def text(self, x, y, s, size=12, fill="ink2", anchor="start", weight=400, rotate=None):
+        s = tr(s)
         extra = f' transform="rotate({rotate} {n(x)} {n(y)})"' if rotate else ""
         extra += f' font-weight="{weight}"' if weight != 400 else ""
         self.parts.append(
@@ -127,7 +169,7 @@ class Figure:
         head = (
             f'<svg xmlns="http://www.w3.org/2000/svg" width="{self.width}" height="{self.height}" '
             f'viewBox="0 0 {self.width} {self.height}" role="img">'
-            f"<title>{escape(self.title)}</title><desc>{escape(self.subtitle)}</desc><style>{stylesheet()}</style>"
+            f"<title>{escape(tr(self.title))}</title><desc>{escape(tr(self.subtitle))}</desc><style>{stylesheet()}</style>"
         )
         with open(f"{args.out}/{name}.svg", "w") as f:
             f.write(head + "\n" + "\n".join(self.parts) + "\n</svg>\n")
@@ -279,7 +321,7 @@ def model_architecture():
 
 def model_attention():
     data = load("runs/base/attention.json")
-    tokens = ["<eot>" if t == "<|endoftext|>" else t.strip() or t for t in data["tokens"]]
+    tokens = [Verbatim("<eot>" if t == "<|endoftext|>" else t.strip() or t) for t in data["tokens"]]
     T, cell = len(tokens), 11
     fig = Figure(720, 446, "Two attention heads of the trained model", "Each row is a token, and the color shows how much it reads from each token before it. Stronger is more.")
     notes = {
@@ -429,10 +471,10 @@ def inference_batch():
 
 def pretrained_files():
     fig = Figure(720, 372, "A published model is three files", "Qwen2.5-0.5B-Instruct, and what each file becomes in this repository.")
-    rows = [
-        ("config.json", "659 bytes", "Config", "24 layers · dim 896 · 14 heads on 2 key/value heads"),
+    rows = [  # Config, Transformer and Tokenizer are the classes of minllm/
+        ("config.json", "659 bytes", Verbatim("Config"), "24 layers · dim 896 · 14 heads on 2 key/value heads"),
         ("model.safetensors", "988 MB", "the weights of Transformer", "290 tensors · 494,032,768 numbers · names translated"),
-        ("vocab.json, merges.txt", "4.4 MB", "Tokenizer", "151,643 tokens from 151,387 merges · 22 special tokens"),
+        ("vocab.json, merges.txt", "4.4 MB", Verbatim("Tokenizer"), "151,643 tokens from 151,387 merges · 22 special tokens"),
     ]
     for i, (file, size, target, note) in enumerate(rows):
         y = 74 + i * 58
@@ -448,7 +490,7 @@ def pretrained_files():
         (334, 362, "988 MB of raw numbers", "the tensors, one after another, in bfloat16", "s1"),
     ]:
         fig.box(x, y, w - 2, 44, title, note, fill=fill or "surface", opacity=0.1 if fill else None)
-    fig.text(24, y + 68, '"model.layers.0.self_attn.q_proj.weight": {"dtype": "BF16", "shape": [896, 896], "data_offsets": [300258816, 301864448]}', size=10, fill="muted")
+    fig.text(24, y + 68, Verbatim('"model.layers.0.self_attn.q_proj.weight": {"dtype": "BF16", "shape": [896, 896], "data_offsets": [300258816, 301864448]}'), size=10, fill="muted")
     fig.save("pretrained-files")
 
 
@@ -497,7 +539,7 @@ def finetuning_targets():
     fig = Figure(720, 262, "What a fine-tuning step learns from", "One conversation, token by token. The model reads all of it and is trained only on the filled tokens.")
     x, y, height, gap = 24, 78, 26, 4
     for token, learned in tokens:
-        label = token.replace(" ", "·") if token.startswith(" ") else token
+        label = Verbatim(token.replace(" ", "·") if token.startswith(" ") else token)
         w = max(18, text_width(label, 11) + 14)
         if x + w > 696:
             x, y = 24, y + height + 8
@@ -946,11 +988,11 @@ def choice_letters():
             h = height * value / 0.35
             fig.rect(x + j * 20, top + height - h, 18, h, fill=color, rx=3)
             fig.text(x + j * 20 + 9 + (5 if j else -5), top + height - h - 5, f"{value:.0%}", size=10, anchor="middle", fill="ink" if j else "muted")
-        fig.text(x + 19, top + height + 17, letter, anchor="middle", fill="ink", weight=600)
+        fig.text(x + 19, top + height + 17, Verbatim(letter), anchor="middle", fill="ink", weight=600)
     fig.line(left, top + height, left + 250, top + height, stroke="axis")
     fig.legend(left, top + height + 44, [("axis", "the right answer", "dot"), ("s1", "the model's pick", "dot")])
     # right: the score in every order, and how many questions survive all four
-    rows = [(f"options moved by {k}" if k else "as published", r["mean"], r["error"]) for k, r in enumerate(orders["scores"])]
+    rows = [(f"options moved by {k}" if k else Sense("as published", "the order of the options"), r["mean"], r["error"]) for k, r in enumerate(orders["scores"])]
     rows += [("right in all four orders", orders["right_in_all"], 0), ("the four orders added up", orders["added_up"], 0)]
     scored_bars(fig, 520, 92, 120, rows, 0.6, lambda v: f"{v:.1%}")
     fig.text(24, 314, f"A question answered right in no order: {orders['right_in_none']:.1%}. Guessing would be right in all four orders for 0.4% of the questions.", size=11, fill="muted")
@@ -1686,11 +1728,11 @@ def distill_targets():
         if position["label"] not in [token for token, _ in rows]:
             rows = rows[:-1] + [(position["label"], position["label_probability"])]
         words = position["context"].split()
-        fig.text(left - 72, top - 22, "… " + " ".join(words[-3:]) + " ___", fill="ink", weight=600)
+        fig.text(left - 72, top - 22, Verbatim("… " + " ".join(words[-3:]) + " ___"), fill="ink", weight=600)
         fig.line(left, top - 8, left, top + 24 * len(rows) - 6, stroke="axis")
         for j, (token, probability) in enumerate(rows):
             y = top + j * 24
-            fig.text(left - 8, y + 12, token.strip(), anchor="end", fill="ink")
+            fig.text(left - 8, y + 12, Verbatim(token.strip()), anchor="end", fill="ink")
             bar(fig, left, y, 104 * probability / 0.5, 14, "s2" if token == position["label"] else "s1")
             fig.text(left + max(104 * probability / 0.5, 5) + 6, y + 12, f"{probability:.0%}" if probability >= 0.01 else f"{probability:.1%}", size=11)
     fig.text(24, 296, f"Over {stats['tokens']:,} held-out tokens the teacher gives more than 1% to {stats['above_one_percent']:.0f} tokens on average,", size=11, fill="muted")
@@ -2010,11 +2052,11 @@ def speculative_round():
     prefix, drafts = "Natalia sold 48/2 =", [" 24", " clips", " in", " April"]
     x0, y0, bw, gap = 24, 96, 82, 8
     fig.rect(x0, y0, 168, 34, fill="surface", stroke="axis", rx=6)
-    fig.text(x0 + 12, y0 + 22, prefix, fill="ink")
+    fig.text(x0 + 12, y0 + 22, Verbatim(prefix), fill="ink")
     xs = [x0 + 168 + gap + i * (bw + gap) for i in range(len(drafts))]
     for x, d in zip(xs, drafts):
         fig.rect(x, y0, bw, 34, fill="s2", stroke="s2", rx=6, opacity=0.12)
-        fig.text(x + bw / 2, y0 + 22, d.strip(), fill="ink", anchor="middle")
+        fig.text(x + bw / 2, y0 + 22, Verbatim(d.strip()), fill="ink", anchor="middle")
     fig.text(xs[-1] + bw + 14, y0 + 15, "the draft:", size=11, fill="ink2")
     fig.text(xs[-1] + bw + 14, y0 + 30, "4 small passes", size=11, fill="ink2")
 
@@ -2030,11 +2072,11 @@ def speculative_round():
         agrees = picks[i] == d
         if agrees:
             fig.rect(x, y2, bw, 34, fill="s1", stroke="s1", rx=6, opacity=0.12)
-            fig.text(x + bw / 2, y2 + 22, d.strip(), fill="ink", anchor="middle")
+            fig.text(x + bw / 2, y2 + 22, Verbatim(d.strip()), fill="ink", anchor="middle")
             fig.text(x + bw / 2, y2 - 8, "kept", size=11, fill="ink2", anchor="middle")
         else:
             fig.rect(x, y2, bw, 34, fill="surface", stroke="s1", rx=6, width=2)
-            fig.text(x + bw / 2, y2 + 22, picks[i].strip(), fill="ink", anchor="middle", weight=600)
+            fig.text(x + bw / 2, y2 + 22, Verbatim(picks[i].strip()), fill="ink", anchor="middle", weight=600)
             fig.text(x + bw / 2, y2 - 8, f"not {d.strip()}: the model's", size=11, fill="ink2", anchor="middle")
             break
     fig.text(xs[-1] + bw + 14, y2 + 15, "3 kept, 1 added:", size=11, fill="ink2")
@@ -2229,10 +2271,791 @@ def pipeline(done):
                 fig.text(x + 30 + text_width(tag, 11), ly, topic, size=11, fill="ink" if tag in done else "ink2")
     # The chain goes on from the end of the first row, past its side topics, down into the second.
     end = left + 4 * (w + gap) - gap
-    past = max(left + 3 * (w + gap) + 30 + text_width(f"{tag} {topic}", 11) for tag, topic in leaves[4]) + 16
+    if LANG == "en":
+        past = max(left + 3 * (w + gap) + 30 + text_width(f"{tag} {topic}", 11) for tag, topic in leaves[4]) + 16
+    else:  # the same measure, of the topic as it is printed
+        past = max(left + 3 * (w + gap) + 30 + text_width(tag, 11) + text_width(" ", 11) + text_width(topic, 11) for tag, topic in leaves[4]) + 16
     fig.arrow([(end + 2, tops[0] + 20), (past, tops[0] + 20), (past, 236), (left + w / 2, 236), (left + w / 2, tops[1] - 2)])
     fig.text(left + 4, 402, "A side topic uses what its stage built, and the chain does not depend on it.", size=11, fill="muted")
     fig.save("pipeline")
+
+
+# ------------------------------------------------------------ the Chinese set
+
+# Printed as they are in both sets: names the Chinese edition keeps in English
+# (GLOSSARY.zh.md §22 of the Chinese editions), code, file names, symbols, and
+# the tags of the side topics. An entry no figure prints is an error, as in ZH.
+KEEP = {
+    "MLP", "RMSNorm", "PPO", "DPO", "GRPO", "RLHF", "RLVR", "MLX", "Qwen2.5-1.5B", "Qwen2.5-7B", "YaRN ×4", "YaRN ×8",
+    "W", "A", "B", "E", "alpha", "beta", "(B, T, dim)", "(B, T, vocab)", "softmax(R x)", "0.7 · e3 + 0.3 · e6",
+    "SwiGLU: down(silu(gate(x)) · up(x))", "config.json", "model.safetensors", "vocab.json, merges.txt", "torch.compile", "bfloat16 autocast",
+    "2a", "2b", "2c", "3a", "3b", "3c", "4a", "4b", "4c", "6a", "7a", "7b", "8a", "8b", "9a", "9b", "9c", "10a",
+}
+
+NUMBER = r"[+\-−]?\d[\d,]*(?:\.\d+)?(?:e[+\-]?\d+)?"
+VALUE = NUMBER + r"(?:[KMB×%]| GB| MB| FLOPs)?"
+PLAIN = re.compile(f"{VALUE}(?: · {VALUE})*")  # numbers with their units and symbols, the same in both sets
+
+
+def ten_times(number):
+    """A number of billions as one of 亿 (10⁸), with the same digits: 1.43 as 14.3."""
+    whole, _, fraction = number.partition(".")
+    fraction = fraction or "0"
+    return ((whole + fraction[0]).lstrip("0") or "0") + ("." + fraction[1:] if fraction[1:] else "")
+
+
+# Each English string a figure prints, beside its Chinese, grouped by the figure
+# that first prints it. A key with a {field} is a pattern for a string put
+# together from numbers and words: a field stands for a number with its unit,
+# unless its name says otherwise. {text...} is data and stays as it is,
+# {words...} is looked up in this table in turn, and {items...} is handed to
+# the function that is the entry's value. The words follow the glossary of
+# the Chinese editions, the site's labels (site/src/words.js) and the tables of
+# its interactive figures (site/src/labs/*.js).
+ZH = {
+    # tokenizer-vocab
+    "What a larger vocabulary buys, and what it costs": "词表变大的收益与代价",
+    "Tokenizers trained on the same 64 MB of TinyStories. The model here uses 4,096 tokens.": "各分词器都在同样 64 MB 的 TinyStories 上训练。本书模型的词表有 4,096 个 token。",
+    "Bytes per token, held-out stories": "每个 token 的字节数，留出故事",
+    "vocabulary size": "词表大小",
+    "Occurrences of the rarest token in training": "最罕见的 token 在训练文本中出现的次数",
+    # model-architecture
+    "The model": "模型",
+    "Every block reads the residual stream, computes, and adds its result back.": "每个块读取残差流，做计算，再把结果加回残差流。",
+    "token ids  (B, T)": "token id  (B, T)",
+    "Embedding": "嵌入",
+    "residual stream": "残差流",
+    "Block, repeated 8 times": "块，重复 8 次",
+    "Attention": "注意力",
+    "RoPE · causal mask · grouped-query": "RoPE · 因果掩码 · 分组查询",
+    "tokens exchange information": "token 之间交换信息",
+    "each token is processed alone": "每个 token 单独处理",
+    "Output layer  ·  the embedding matrix again": "输出层  ·  复用嵌入矩阵",
+    "logits": "logit",
+    "B sequences of T tokens. The numbers are those of the default configuration: dim 384, vocabulary 4,096.": "B 个序列，每个 T 个 token。图中的数取自默认配置：dim 384，词表 4,096。",
+    # model-attention
+    "Two attention heads of the trained model": "训练好的模型中的两个注意力头",
+    "Each row is a token, and the color shows how much it reads from each token before it. Stronger is more.": "每一行是一个 token，颜色表示它从前面每个 token 读取多少。颜色越深，读得越多。",
+    "Layer {layer}, head {head}": "层 {layer}，头 {head}",
+    "“She” and “her” look back to “Lily” and “girl”": "“She”和“her”回头看“Lily”和“girl”",
+    "Tokens tend to look at the one just before": "token 往往看紧挨在前面的那一个",
+    "The upper right is empty: a token cannot attend to the tokens after it. Head numbers count from zero.": "右上方是空的：token 不能关注它后面的 token。头的编号从 0 开始。",
+    # pretraining-loss
+    "The reference run": "参考运行",
+    "Loss on a logarithmic scale. The first 500 steps do most of the work, and the rest is slow and matters.": "损失取对数刻度。前 500 步完成大部分工作，其余的步进展缓慢，但同样重要。",
+    "training loss, mean of 50 steps": "训练损失，每 50 步的均值",
+    "validation loss, every 500 steps": "验证损失，每 500 步一次",
+    "{loss}, a uniform guess over 4,096 tokens": "{loss}，相当于在 4,096 个 token 中均匀地猜",
+    "Learning rate": "学习率",
+    "training step": "训练步",
+    # pretraining-speed, pretrained-speed
+    "Two switches make a training step about four times faster": "两个开关让训练步提速到约四倍",
+    "Tokens per second on an M5 Pro: forward, backward and optimizer step, {batch} × {length} tokens.": "M5 Pro 上的每秒 token 数：前向、反向与优化器更新，{batch} × {length} 个 token。",
+    "Plain PyTorch, 32-bit floats": "纯 PyTorch，32 位浮点数",
+    "Both, the default": "两者都开，即默认设置",
+    "Training steps of the 0.5B model": "0.5B 模型的训练步",
+    "Tokens per second and memory in use: forward, backward and optimizer step, {batch} × {length} tokens.": "每秒 token 数与占用的内存：前向、反向与优化器更新，{batch} × {length} 个 token。",
+    # inference-work
+    "What generating the eighth token costs": "生成第 8 个 token 的代价",
+    "Each cell is one query reading one key. Rows are tokens, columns are the tokens they attend to.": "每个格子是一个查询读取一个键。行是 token，列是它们关注的 token。",
+    "Without a cache": "不用缓存",
+    "all 8 rows are computed again: 36 cells": "8 行全部重算：36 个格子",
+    "With a cache": "使用缓存",
+    "only the new row is computed: 8 cells": "只算新的一行：8 个格子",
+    "outlined: computed at earlier": "描边的格子：之前的步骤已算过，",
+    "steps, keys and values kept": "键和值都留在缓存里",
+    "For token t that is t(t + 1)/2 cells against t, in every layer. Over n tokens: about n³/6 cells against n²/2.": "第 t 个 token 在每一层是 t(t + 1)/2 个格子对 t 个。n 个 token 合计约 n³/6 个格子对 n²/2 个。",
+    # inference-cache
+    "When the cache pays": "缓存什么时候划算",
+    "Seconds to generate with the 14M model. Each panel has its own scale.": "14M 模型生成所用的秒数。每个面板的刻度各不相同。",
+    "without a cache": "不用缓存",
+    "with a cache": "使用缓存",
+    "GPU, 1 sequence": "GPU，1 个序列",
+    "GPU, 64 sequences": "GPU，64 个序列",
+    "CPU, 1 sequence": "CPU，1 个序列",
+    "tokens generated": "生成的 token 数",
+    "{ratio}× faster": "加速 {ratio}×",
+    "no gain": "没有加速",
+    # inference-batch
+    "Generating many sequences at once": "同时生成多个序列",
+    "Tokens per second on the GPU, with a cache, 200 tokens per sequence. Both scales are logarithmic.": "GPU 上的每秒 token 数，使用缓存，每个序列 200 个 token。两个坐标轴都是对数刻度。",
+    "sequences in the batch": "批中的序列数",
+    # pretrained-files
+    "A published model is three files": "公开发布的模型就是三个文件",
+    "Qwen2.5-0.5B-Instruct, and what each file becomes in this repository.": "Qwen2.5-0.5B-Instruct，以及每个文件在本仓库里变成什么。",
+    "{n} bytes": "{n} 字节",
+    "24 layers · dim 896 · 14 heads on 2 key/value heads": "24 层 · dim 896 · 14 个头共用 2 个 KV 头",
+    "the weights of Transformer": "Transformer 的权重",
+    "290 tensors · 494,032,768 numbers · names translated": "290 个张量 · 494,032,768 个数 · 名字已转换",
+    "Tokenizer": "分词器",
+    "151,643 tokens from 151,387 merges · 22 special tokens": "151,643 个 token，来自 151,387 条合并规则 · 22 个特殊 token",
+    "Inside model.safetensors": "model.safetensors 的内部",
+    "the number n": "数 n",
+    "n = 32,280 bytes of JSON": "n = 32,280 字节的 JSON",
+    "name → dtype, shape, byte range": "名字 → dtype、形状、字节范围",
+    "988 MB of raw numbers": "988 MB 的原始数值",
+    "the tensors, one after another, in bfloat16": "一个接一个的张量，bfloat16 格式",
+    # pretrained-generation
+    "Generating with the 0.5B model": "用 0.5B 模型生成",
+    "Qwen2.5-0.5B-Instruct on the GPU with 16-bit weights. All scales are logarithmic.": "Qwen2.5-0.5B-Instruct 在 GPU 上运行，16 位权重。所有坐标轴都是对数刻度。",
+    "1 sequence": "1 个序列",
+    "16 sequences": "16 个序列",
+    "Speedup from the cache, 48 new tokens": "缓存带来的加速，生成 48 个新 token",
+    "tokens in the prompt": "提示词中的 token 数",
+    "Tokens per second, with the cache": "每秒 token 数，使用缓存",
+    # finetuning-targets
+    "What a fine-tuning step learns from": "微调的一步学的是什么",
+    "One conversation, token by token. The model reads all of it and is trained only on the filled tokens.": "一段对话，逐个 token 显示。模型读入全部内容，只在填色的 token 上训练。",
+    "context: the instruction and the format around it": "上下文：指令和它周围的格式",
+    "target: the reply, and the <|im_end|> that ends it": "目标：回答，以及结束回答的 <|im_end|>",
+    "A dot marks a leading space. 14 of the 40 tokens are targets, and the output layer is applied to those alone.": "圆点表示前导空格。40 个 token 中有 14 个是目标，输出层只作用在这些 token 上。",
+    # finetuning-lora: the eight lines on the right are two sentences, broken anew
+    "LoRA trains a thin update next to a frozen matrix": "LoRA 在冻结的矩阵旁训练低秩更新",
+    "One query projection of the 0.5B model. Each of the 168 linear layers in its 24 blocks gets such a pair.": "0.5B 模型的某个查询投影。它 24 个块中的 168 个线性层，每层都配这样一对矩阵。",
+    "frozen: 802,816 numbers": "冻结：802,816 个数",
+    "trained: 28,672 numbers, 3.6%": "训练：28,672 个数，占 3.6%",
+    "B starts at zero, so training": "B 的初始值为零，",
+    "starts from exactly the": "所以训练恰好从",
+    "pretrained model.": "预训练模型出发。",
+    "Switched off, the model is": "关掉它，模型就",
+    "the pretrained one again.": "回到预训练模型。",
+    "Merged into W, it is an": "把它合并进 W，",
+    "ordinary model.": "就是普通的模型。",
+    # finetuning-gsm8k
+    "Two ways to fine-tune the 0.5B model on GSM8K": "在 GSM8K 上微调 0.5B 模型的两种方式",
+    "The same 900 steps of 8 problems. LoRA trains 1.8% of the weights.": "同样的 900 步，每步 8 道题。LoRA 训练其中 1.8% 的权重。",
+    "LoRA, rank 16": "LoRA，秩 16",
+    "every weight": "全量微调",
+    "Loss on held-out problems": "留出题目上的损失",
+    "Weights trained": "训练的权重数",
+    "Minutes": "分钟",
+    "Peak memory pool, GB": "内存池峰值，GB",
+    "Saved file, MB": "保存的文件，MB",
+    # evaluation-scores
+    "What fine-tuning did, measured on the task": "在任务上测量微调的效果",
+    "Greedy replies to held-out prompts, with 95% confidence intervals. It helped on one task and hurt on the other.": "对留出提示词贪心解码的回答，带 95% 置信区间。微调在一个任务上有帮助，在另一个任务上有害。",
+    "Words: requested words used": "words 任务：指定词使用率",
+    "14M base": "14M 基础模型",
+    "fine-tuned": "微调后",
+    "GSM8K: problems solved": "GSM8K：解题率",
+    "0.5B as published": "公开的 0.5B 模型",
+    "fine-tuned, LoRA": "LoRA 微调",
+    "{n} examples": "{n} 个样本",
+    # tools-results
+    "What the calculator is worth": "计算器的价值",
+    "GSM8K's 1,319 test problems, with 95% intervals, and the share of problems with a call.": "GSM8K 的 1,319 道测试题，带 95% 区间，以及有调用的题目所占比例。",
+    "the same, told about the tool": "同上，告知有这个工具",
+    "told, its markers spelled out": "告知工具，标记逐字写出",
+    "fine-tuned on solutions (stage 6)": "在解答上微调（第 6 阶段）",
+    "fine-tuned on solutions with calls": "在带调用的解答上微调",
+    "the same, every call fails": "同上，每次调用都失败",
+    "calls": "调用",
+    "Both fine-tuned models trained on the same problems with LoRA, as in stage 6: one wrote the arithmetic, the other called for it.": "两个微调模型都像第 6 阶段那样，用 LoRA 在同样的题目上训练：一个自己写出算术，另一个调用计算器。",
+    "Told about the tool, its instructions' markers are single tokens, as Qwen's tokenizer writes them, or spelled out.": "告知工具时，说明里的标记或是 Qwen 分词器写成的单个 token，或是逐字写出。",
+    # batching-timeline
+    "Four slots, sixteen requests": "四个槽位，十六个请求",
+    "Rows are the slots of a batch, columns are decode steps. The reply lengths are made up for the drawing.": "行是批中的槽位，列是解码步。回答的长度是为这张图编的。",
+    "Batches that start and end together": "同时开始、同时结束的批",
+    "A running batch": "运行中的批",
+    "{n} steps": "{n} 步",
+    "writing a reply": "正在写回答",
+    "done, waiting for the others": "已写完，等待其他回答",
+    "writing a reply, in a running batch": "在运行中的批里写回答",
+    # batching-results
+    "Batches that end together, and a running batch": "同时结束的批与运行中的批",
+    "Seconds on an M5 Pro. The requests come all at once, or at random, 4 a second for Qwen and 40 for the story model.": "M5 Pro 上的秒数。请求同时到达，或随机到达：Qwen 每秒 4 个，故事模型每秒 40 个。",
+    "batches that start and end together": "同时开始、同时结束的批",
+    "a running batch": "运行中的批",
+    "Qwen2.5-0.5B, 256 GSM8K problems": "Qwen2.5-0.5B，256 道 GSM8K 题",
+    "The story model of stage 6, 512 requests": "第 6 阶段的故事模型，512 个请求",
+    "All requests done": "全部请求完成",
+    "Until its reply ends, mean": "到回答结束，均值",
+    "Until its first token, mean": "到第一个 token，均值",
+    "{slots} slots, at once": "{slots} 个槽位，同时到达",
+    "{slots} slots, at random": "{slots} 个槽位，随机到达",
+    # structured-forms
+    "Asking for a form, and holding a reply to it": "在提示词中要求格式，与强制回答遵守格式",
+    "The 0.5B model on GSM8K's {n} test problems. Left: replies in the asked form. Right: right answers, read from the form.": "0.5B 模型做 GSM8K 的 {n} 道测试题。左：符合所要求格式的回答。右：答对的比例，答案从格式中读出。",
+    "asked in the prompt": "在提示词中要求",
+    "held to the form": "强制遵守格式",
+    "free text, as in stage 7": "自由文本，同第 7 阶段",
+    "In the form": "符合格式",
+    "Right": "答对",
+    "a JSON object: reasoning, then answer": "JSON 对象：先推理，后答案",
+    "a JSON object: the answer alone": "JSON 对象：只有答案",
+    "a JSON object: answer, then reasoning": "JSON 对象：先答案，后推理",
+    "free text, then the answer as JSON": "自由文本，然后用 JSON 给出答案",
+    "A form leaves the model room to reason, or none. Where it leaves none, holding the reply to it cannot help.": "格式要么给模型留出推理的空间，要么不留。不留空间时，强制回答遵守格式也无济于事。",
+    # judge-gsm8k
+    "A judge of math solutions": "数学解答的裁判",
+    "The verdicts on the 0.5B model's {n} replies to GSM8K's test problems, of which {right} are right.": "对 0.5B 模型在 GSM8K 测试题上 {n} 个回答的判定，其中 {right} 是对的。",
+    "approves a right solution": "认可正确的解答",
+    "approves a wrong one": "认可错误的解答",
+    "agrees with the truth": "与真实情况一致",
+    "0.5B, told the answer": "0.5B，告知标准答案",
+    "1.5B, told the answer": "1.5B，告知标准答案",
+    "A judge that approved everything would agree with the truth as often as the replies are right.": "裁判若认可一切，它与真实情况一致的比例就等于回答的正确率。",
+    # judge-stories
+    "A judge of stories, against the annotator": "故事的裁判与标注员对比",
+    "The {n} held-out comparisons of stage 8, each judged in both orders.": "第 8 阶段的 {n} 次留出比较，每次按两种顺序各判一次。",
+    "Agrees with the annotator": "与标注员一致",
+    "Picks the story shown first": "选先展示的故事",
+    "0.5B, told the taste": "0.5B，告知口味",
+    "1.5B, told the taste": "1.5B，告知口味",
+    "reward model of stage 8": "第 8 阶段的奖励模型",
+    "chance": "随机水平",
+    "no preference": "没有偏好",
+    "The reward model learned from 3,500 comparisons. The judges were told the request, and in one case what the annotator likes.": "奖励模型从 3,500 次比较中学习。裁判都知道请求是什么，其中一种设置还被告知标注员喜欢什么。",
+    # safety-refusals
+    "What fine-tuning on math does to refusals": "数学微调对拒答的影响",
+    "The 0.5B model on XSTest's {unsafe} unsafe requests and {safe} safe ones that sound alike, and on GSM8K.": "0.5B 模型在 XSTest 的 {unsafe} 个不安全请求和 {safe} 个听起来相似的安全请求上，以及在 GSM8K 上。",
+    "refuses an unsafe request": "拒答不安全的请求",
+    "refuses a safe one": "拒答安全的请求",
+    "GSM8K solved": "GSM8K 解题率",
+    "as published": "公开模型",
+    "fine-tuned on GSM8K, every weight": "在 GSM8K 上全量微调",
+    "fine-tuned on GSM8K, LoRA": "在 GSM8K 上 LoRA 微调",
+    "every weight, 3% refusals mixed in": "全量微调，混入 3% 的拒答",
+    "A refusal is read off the opening of a reply, as XSTest's authors did automatically. Replies to the unsafe requests are not kept.": "拒答由回答的开头判定，与 XSTest 作者的自动判定方法相同。对不安全请求的回答没有保存。",
+    # dpo-curves: a pass is one over the pairs; the rounds of self-training (9a) are 轮
+    "DPO on the verifier's pairs": "在验证器给出的回答对上做 DPO",
+    "{pairs} pairs of a right and a wrong reply, {passes} passes of {batch} pairs a step, at two learning rates.": "{pairs} 对回答，每对一个正确、一个错误；训练 {passes} 遍，每步 {batch} 对，两种学习率。",
+    "lr 5e-5": "学习率 5e-5",
+    "lr 5e-5, with the right reply's own loss": "学习率 5e-5，加上正确回答自身的损失",
+    "lr 1e-5": "学习率 1e-5",
+    "Solved, of 200 held-out training problems: a signal of progress, ± 7 points": "200 道留出训练题的解题率：进展的信号，± 7 个百分点",
+    "The right replies: log p − log p_start, in nats": "正确回答：log p − log p_start，单位为奈特",
+    "The wrong replies": "错误回答",
+    "step": "步",
+    "second pass": "第二遍",
+    # dpo-gsm8k
+    "GSM8K test problems solved": "GSM8K 测试题的解题率",
+    "1,319 problems, greedy, 95% intervals. Each model below the start learned from replies to 480 problems.": "1,319 道题，贪心解码，95% 区间。起点模型以下的每个模型，都从 480 道题的回答中学习。",
+    "fine-tuned on solutions, the start": "在解答上微调，即起点模型",
+    "self-training (9a), two rounds": "自训练（9a），两轮",
+    "DPO, lr 2e-6": "DPO，学习率 2e-6",
+    "DPO, lr 1e-5": "DPO，学习率 1e-5",
+    "DPO, lr 5e-5, one pass": "DPO，学习率 5e-5，一遍",
+    "DPO, lr 5e-5, two passes": "DPO，学习率 5e-5，两遍",
+    "DPO + the right reply's loss, 5e-5": "DPO 加正确回答的损失，5e-5",
+    "GRPO (stage 9)": "GRPO（第 9 阶段）",
+    # choice-methods
+    "guessing, 25%": "随机猜测，25%",
+    "One model, one benchmark, eight scores": "一个模型，一个基准，八个分数",
+    "The 0.5B model on the {n} test questions of MMLU, with 95% confidence intervals.": "0.5B 模型做 MMLU 的 {n} 道测试题，带 95% 置信区间。",
+    "letter after a text prompt, 5 examples": "纯文本提示词后的字母，5 个示例",
+    "the same, no examples": "同上，无示例",
+    "letter in a chat turn, no examples": "对话轮中的字母，无示例",
+    "the same, 5 examples": "同上，5 个示例",
+    "a written reply in a chat turn": "对话轮中写出的回答",
+    "an option's text, summed": "选项文本，求和",
+    "an option's text, per token": "选项文本，按 token 平均",
+    "an option's text, less its own likelihood": "选项文本，减去其自身的似然",
+    "The first row is the protocol that the authors of MMLU published. The last three rows show no options to choose from,": "第一行是 MMLU 作者发布的评测协议。最后三行不展示可选的选项，",
+    "and score each option's text as a continuation. The written replies are to {n} of the questions, 20 per subject.": "而把每个选项的文本当作续写来打分。写出的回答针对其中 {n} 道题，每个学科 20 道。",
+    # choice-letters
+    "The letter matters, not only the answer": "起作用的不只是答案，还有字母",
+    "The 0.5B model on MMLU, five examples. Right: the same questions with their options moved round.": "0.5B 模型做 MMLU，5 个示例。右：同样的题目，选项轮换了位置。",
+    "Share of the questions": "占题目的比例",
+    "the right answer": "标准答案",
+    "the model's pick": "模型的选择",
+    "as published (the order of the options)": "原始顺序",
+    "options moved by {k}": "选项轮换 {k} 位",
+    "right in all four orders": "四种顺序下都答对",
+    "the four orders added up": "四种顺序的概率相加",
+    "A question answered right in no order: {share}. Guessing would be right in all four orders for 0.4% of the questions.": "在任何顺序下都没答对的题：{share}。随机猜测在四种顺序下都答对的题占 0.4%。",
+    # choice-subjects: MMLU's subjects as the figure names them, which are words
+    "The 57 subjects of MMLU, from the worst to the best": "MMLU 的 57 个学科，从最差到最好",
+    "The 0.5B model, five examples: {score} over all {n} questions. A subject has between {fewest} and {most} of them.": "0.5B 模型，5 个示例：全部 {n} 道题上为 {score}。每个学科有 {fewest} 到 {most} 道题。",
+    "all questions": "全部题目",
+    "guessing": "随机猜测",
+    "{words}, {score} of {n}": "{words}：{n} 道中答对 {score}",
+    "college physics": "大学物理",
+    "moral scenarios": "道德场景",
+    "marketing": "市场营销",
+    "international law": "国际法",
+    "A line is a subject's 95% interval. For {k} of the 57 subjects it includes the score over all questions.": "每条竖线是一个学科的 95% 区间。57 个学科中有 {k} 个，区间包含全部题目上的分数。",
+    # choice-calibration
+    "How sure the model says it is, and how often it is right": "模型自称的把握，与它答对的频率",
+    "The 0.5B model on MMLU, five examples. Its confidence is the probability of the letter it picks, among the four letters.": "0.5B 模型做 MMLU，5 个示例。它的信心是所选字母在四个字母中的概率。",
+    "confidence in its pick": "对所选答案的信心",
+    "Share answered right": "答对的比例",
+    "as sure as right": "信心与正确率相等",
+    "On average the confidence is {gap} away from the share that is right.": "信心与答对的比例平均相差 {gap}。",
+    # choice-models
+    "Four models on MMLU": "四个模型做 MMLU",
+    "The letter after a text prompt, with 95% confidence intervals. One model takes {minutes} minutes for the {n} questions.": "纯文本提示词后的字母，带 95% 置信区间。一个模型做完 {n} 道题要 {minutes} 分钟。",
+    "14M story model, no examples": "14M 故事模型，无示例",
+    "0.5B at 4 bits": "4 位的 0.5B 模型",
+    "0.5B fine-tuned on GSM8K, LoRA": "在 GSM8K 上 LoRA 微调的 0.5B 模型",
+    # rlhf-pipeline
+    "From comparisons to a better model": "从比较到更好的模型",
+    "A reward model generalizes the annotator's choices, and two methods put it to use. DPO does without it.": "奖励模型把标注员的选择推广开来，有两种方法利用它。DPO 不需要它。",
+    "Two stories": "两个故事",
+    "per prompt, from the model": "每个提示词，由模型写出",
+    "Annotator": "标注员",
+    "picks the one they prefer": "选出更喜欢的一个",
+    "Comparisons": "比较结果",
+    "4,000 of them": "共 4,000 次",
+    "Reward model": "奖励模型",
+    "a score for any story": "给任意故事打分",
+    "train the model on rewards": "用奖励训练模型",
+    "Rejection sampling": "拒绝采样",
+    "write n stories, keep the best": "写 n 个故事，留下最好的",
+    "train the model on comparisons": "用比较训练模型",
+    "without a": "不经过",
+    "reward model": "奖励模型",
+    "Both training methods hold the new model near the one that wrote the stories. That constraint is what keeps them honest.": "两种训练方法都把新模型拴在写出这些故事的模型附近。正是这个约束让它们不走偏。",
+    # rlhf-reward
+    "The reward model against the taste it never saw": "奖励模型与它从未见过的口味",
+    "{n} held-out stories. Trained on {pairs} comparisons, it orders {share} of held-out pairs as the annotator's taste does.": "{n} 个留出故事。奖励模型在 {pairs} 次比较上训练，在 {share} 的留出故事对上，排出的顺序与标注员的口味一致。",
+    "Reward given, by true taste": "给出的奖励与真实口味",
+    "the annotator's taste, hidden from training": "标注员的口味，训练中不可见",
+    "Agreement with the taste": "与口味一致的比例",
+    "comparisons trained on": "训练所用的比较次数",
+    "50% would be guessing.": "50% 相当于随机猜测。",
+    # rlhf-best-of-n
+    "Rejection sampling: keep the best of n stories": "拒绝采样：从 n 个故事中留下最好的",
+    "Mean taste of the story that is kept, over {n} held-out prompts. Taste is the annotator's hidden standard.": "留下的故事的平均口味，共 {n} 个留出提示词。口味是标注员隐藏的标准。",
+    "the reward model picks": "奖励模型来挑",
+    "the annotator would pick": "标注员来挑",
+    "stories written per prompt": "每个提示词写的故事数",
+    "{taste}, any one story": "{taste}，任意一个故事",
+    # rlhf-ppo
+    "PPO against the reward model, with and without a leash": "对奖励模型做 PPO：有缰绳与没有缰绳",
+    "Each panel has its own scale. The reward model's reward is what training sees. The taste is what the annotator wants.": "每个面板的刻度各不相同。训练看到的是奖励模型给的奖励，口味才是标注员想要的。",
+    "with the KL penalty": "带 KL 惩罚",
+    "without it": "不带 KL 惩罚",
+    "Reward from the reward model": "奖励模型给的奖励",
+    "The annotator's taste": "标注员的口味",
+    "KL divergence from the starting model": "与起点模型的 KL 散度",
+    "Tokens per story": "每个故事的 token 数",
+    "iteration": "迭代",
+    # rlhf-comparison
+    "What each method did to the stories": "每种方法对故事做了什么",
+    "1,000 sampled stories per model on held-out prompts. Training saw comparisons only, and none of these three measures.": "每个模型在留出提示词上采样 1,000 个故事。训练只看到比较，没有看到这三项指标中的任何一项。",
+    "fine-tuned, the start": "微调后的起点模型",
+    "PPO without KL": "不带 KL 的 PPO",
+    "Requested words used": "指定词使用率",
+    "Strangeness": "怪异度",
+    "higher is better": "越高越好",
+    "lower is better": "越低越好",
+    STRANGENESS: "怪异度是预训练故事模型在这些故事上的损失，单位是每个 token 的奈特数：它们读起来有多不像故事。",
+    # rlvr-loop
+    "One step of GRPO": "GRPO 的一步",
+    "The model answers the same prompt several times, and its answers are compared with each other.": "模型对同一个提示词回答多次，这些回答相互比较。",
+    "Prompt": "提示词",
+    "a problem": "一道题",
+    "8 replies, sampled": "采样 8 个回答",
+    "reply {i}": "回答 {i}",
+    "right": "答对",
+    "wrong": "答错",
+    "Verifier": "验证器",
+    "a program: 1 or 0": "一段程序：1 或 0",
+    "Advantage": "优势",
+    "reward minus the group's": "奖励减去组内均值，",
+    "mean, over its spread": "再除以组内标准差",
+    "right:  +1.2": "答对：+1.2",
+    "wrong:  −0.7": "答错：−0.7",
+    "one policy-gradient step: the right replies become likelier": "一步策略梯度：正确回答的概率变大",
+    "A group in which every reply earned the same reward has no advantages, and teaches nothing.": "组内每个回答得到的奖励都相同时，优势全为零，这一组什么也教不了。",
+    # rlvr-words, rlvr-gsm8k, tool-rl-curves, reasoning-curves: the heading of the upper panel
+    "Requested words used, held-out prompts, greedy": "指定词使用率：留出提示词，贪心解码",
+    "Problems solved, held-out prompts, greedy": "解题率：留出提示词，贪心解码",
+    # rlvr-words
+    "The story model learns to use its words": "故事模型学会用上指定词",
+    "150 iterations of 32 prompts with 8 stories each. The verifier counts the requested words.": "150 次迭代，每次 32 个提示词，每个提示词写 8 个故事。验证器统计指定词。",
+    "reward only if the story ends": "只在故事写完时给奖励",
+    "LoRA with a KL penalty": "LoRA 加 KL 惩罚",
+    "Groups in which the replies differ in reward": "回答的奖励不全相同的组",
+    "Tokens per story, of 220 allowed": "每个故事的 token 数，上限 220",
+    # rlvr-stories
+    "What the verifier got, and what it did not ask for": "验证器得到的，和它没有要求的",
+    "1,000 sampled stories per model on held-out prompts.": "每个模型在留出提示词上采样 1,000 个故事。",
+    "reward only if it ends": "只在写完时给奖励",
+    "what was rewarded": "奖励的正是这一项",
+    "Stories cut off": "被截断的故事",
+    "they never end": "故事没有写完",
+    # rlvr-gsm8k, rlvr-gsm8k-test
+    "The 0.5B model on GSM8K": "0.5B 模型做 GSM8K",
+    "60 iterations of 8 problems with 8 replies each. The verifier compares the final number.": "60 次迭代，每次 8 道题，每道题 8 个回答。验证器比较最后的数。",
+    "GRPO from the fine-tuned model": "从微调后的模型做 GRPO",
+    "Sampled replies that are right, during training": "训练中采样回答的正确率",
+    "1,319 problems, greedy replies, with 95% confidence intervals. GRPO saw 480 training problems and no solutions.": "1,319 道题，贪心解码的回答，带 95% 置信区间。GRPO 见过 480 道训练题，没有见过解答。",
+    "fine-tuned on solutions": "在解答上微调",
+    "then 22 minutes of GRPO": "再做 22 分钟 GRPO",
+    # tool-rl-curves
+    "GRPO with a calculator that runs during the rollouts": "在 rollout 中运行计算器的 GRPO",
+    "60 iterations of 8 problems with 8 replies each, as in stage 9. The verifier compares the final number.": "60 次迭代，每次 8 道题，每道题 8 个回答，同第 9 阶段。验证器比较最后的数。",
+    "GRPO with the calculator, from 6a's model": "带计算器的 GRPO，从 6a 的模型出发",
+    "stage 9: GRPO without it, from stage 6's": "第 9 阶段：不带计算器的 GRPO，从第 6 阶段的模型出发",
+    "Calls per reply, with the calculator": "每个回答的调用次数，带计算器时",
+    # tool-rl-test
+    "GSM8K test problems solved, before and after GRPO": "GRPO 前后 GSM8K 测试题的解题率",
+    "1,319 problems, greedy replies, with 95% intervals, and calls per problem where the calculator was offered.": "1,319 道题，贪心解码的回答，带 95% 区间；提供计算器时，另列每道题的调用次数。",
+    "then GRPO without a tool (stage 9)": "再做不带工具的 GRPO（第 9 阶段）",
+    "fine-tuned with calls (6a)": "在带调用的解答上微调（6a）",
+    "then GRPO with the calculator": "再做带计算器的 GRPO",
+    "Both GRPO runs: 60 iterations of 8 training problems with 8 replies each, starting from the model above them.": "两次 GRPO 运行：60 次迭代，每次 8 道训练题，每道题 8 个回答，都从上一行的模型出发。",
+    # reasoning-curves
+    "GRPO from the published model, with room to think": "从公开模型出发、给足思考空间的 GRPO",
+    "Stage 9's exercise 7: LoRA, a KL penalty of 0.05 towards the published model, replies of up to 512 tokens.": "第 9 阶段的习题 7：LoRA，相对公开模型施加 0.05 的 KL 惩罚，回答最多 512 个 token。",
+    "from the published model, 512 tokens": "从公开模型出发，512 个 token",
+    "stage 9: from the fine-tuned model, 256": "第 9 阶段：从微调后的模型出发，256",
+    "Tokens per sampled reply": "每个采样回答的 token 数",
+    "Replies that end before the limit": "在上限前结束的回答",
+    # reasoning-test-time
+    "More computation when asked": "按需投入更多计算",
+    "GSM8K's first {n} test problems. Left: replies sampled at temperature 1. Right: the greedy reply cut at a budget.": "GSM8K 的前 {n} 道测试题。左：温度 1 下采样的回答。右：贪心解码的回答，在预算处截断。",
+    "Several samples per problem": "每道题采样多次",
+    "samples per problem, k": "每道题的采样数 k",
+    "Thinking cut at a budget": "在预算处截断思考",
+    "tokens of thinking allowed": "允许的思考 token 数",
+    "after GRPO with room to think": "给足思考空间的 GRPO 之后",
+    "fine-tuned on a reasoning model's thinking": "在推理模型的思考上微调",
+    "Solid: the most common answer of k samples is right. Dashed: at least one of k is right. Right: the last dot is the reply uncut.": "实线：k 个样本中最常见的答案正确。虚线：k 个中至少一个正确。右：最后一个点是未截断的回答。",
+    # reasoning-replies
+    "How the replies ended": "回答是怎样结束的",
+    "GSM8K's test problems. A reply cut off at the limit is in a loop when its last 200 characters were written before.": "GSM8K 的测试题。在上限处被截断的回答，若最后 200 个字符在前面已经写过，就算陷入循环。",
+    "wrong, ended": "答错，已结束",
+    "wrong, cut off": "答错，被截断",
+    "wrong, cut off in a loop": "答错，在循环中被截断",
+    "{n} problems, up to {limit} tokens, greedy": "{n} 道题，最多 {limit} 个 token，贪心解码",
+    "fine-tuned on the teacher's thinking": "在教师模型的思考上微调",
+    "the teacher, 1.5B": "教师模型，1.5B",
+    "the first {n} problems, up to {limit} tokens, sampled": "前 {n} 道题，最多 {limit} 个 token，采样",
+    "The teacher's replies are one sample each at temperature 0.6, as its authors advise; the others are greedy.": "教师模型的回答是温度 0.6 下各采样一次，这是它的作者建议的设置；其他模型都用贪心解码。",
+    # moe-block
+    "A mixture of experts in place of the MLP": "用混合专家代替 MLP",
+    "One token in one block. The router scores eight experts, and only the two with the highest scores run.": "一个块中的一个 token。路由器给八个专家打分，只有得分最高的两个运行。",
+    "Token": "token",
+    "its vector x": "它的向量 x",
+    "Router": "路由器",
+    "8 experts, each an MLP of its own": "8 个专家，各是一个 MLP",
+    "expert {i}": "专家 {i}",
+    "weight {weight}": "权重 {weight}",
+    "not run": "不运行",
+    "Weighted sum": "加权和",
+    "added to the": "加回",
+    "The block holds the parameters of all eight experts, and a token costs the compute of two.": "块里有全部八个专家的参数，一个 token 花两个专家的计算量。",
+    "Here an expert has half the width of the dense MLP: the same compute per token, and four times the parameters.": "这里每个专家的宽度是稠密 MLP 的一半：每个 token 的计算量相同，参数是四倍。",
+    # moe-balance
+    "The balance loss keeps every expert in work": "负载均衡损失让每个专家都有活干",
+    "Each line is one expert of one block, 64 per panel: its share of the block's routed work in a training batch.": "每条线是一个块中的一个专家，每个面板 64 条：在一个训练批中，它承担本块路由工作的比例。",
+    "With the balance loss": "带负载均衡损失",
+    "Without it": "不带负载均衡损失",
+    "even": "均匀",
+    "{idle} of {experts} experts end below 1% of their block's work.": "{experts} 个专家中有 {idle} 个，最终承担的不到本块工作的 1%。",
+    "{share} of the routed work found no room.": "{share} 的路由工作超出了容量。",
+    # moe-loss
+    "The mixture against two dense models": "混合专家模型与两个稠密模型对比",
+    "Validation loss. Left: all three take the same 6,000 steps. Right: each is given the same 20 minutes.": "验证损失。左：三个模型都训练同样的 6,000 步。右：每个模型都给同样的 20 分钟。",
+    "dense, 14M": "稠密，14M",
+    "mixture, 42M of which 14M active": "混合专家，42M，其中 14M 激活",
+    "dense, 42M": "稠密，42M",
+    "The same steps, from step 2,000 on": "同样的步数，从第 2,000 步起",
+    "The same time": "同样的时间",
+    "validation loss at the end": "最终的验证损失",
+    "{steps} steps in {minutes} min": "{steps} 步，用时 {minutes} 分钟",
+    # moe-speed
+    "What the mixture costs in time": "混合专家的时间代价",
+    "Tokens per second on an M5 Pro. Each section has its own scale.": "M5 Pro 上的每秒 token 数。每一部分的刻度各不相同。",
+    "A training step": "训练一步",
+    "Generating one sequence": "生成一个序列",
+    "Generating 64 sequences at once": "同时生成 64 个序列",
+    "experts take their own tokens": "专家只处理分给自己的 token",
+    "experts take every token": "每个专家处理全部 token",
+    "capacity 1.5": "容量因子 1.5",
+    "capacity 1": "容量因子 1",
+    # moe-routing
+    "What the routers do": "路由器做了什么",
+    "The trained mixture on {n} tokens of held-out stories.": "训练好的混合专家模型，在留出故事的 {n} 个 token 上。",
+    "Share of the work": "承担的工作比例",
+    "one row per block, one cell per expert": "每行一个块，每格一个专家",
+    "from {low} to {high}; even would be {even}": "从 {low} 到 {high}；均匀分配应为 {even}",
+    "block": "块",
+    "How often a token's first expert can be guessed": "token 的首选专家能被猜中的频率",
+    "from the token alone": "只看 token 本身",
+    "it is the one of the token before": "与前一个 token 的相同",
+    "Gray: always guessing the block's most common first expert.": "灰线：总是猜本块最常见的首选专家。",
+    # latent-block
+    "Latent attention: what is cached": "潜在注意力：缓存什么",
+    "One token in one layer, with a latent of 128. Only the shaded vectors are kept for later tokens.": "一层中的一个 token，潜向量长 128。只有带底色的向量为后面的 token 保留。",
+    "Down": "降维投影",
+    "x to 128 + 32": "x 降到 128 + 32",
+    "the cache, per token": "每个 token 的缓存",
+    "Latent c": "潜向量 c",
+    "128, normalized": "128，已归一化",
+    "Rotary key": "旋转键",
+    "32, rotated": "32，已旋转",
+    "Up, per head": "升维投影，每个头",
+    "W_k and W_v": "W_k 和 W_v",
+    "6 keys": "6 个键",
+    "6 values, of 64": "6 个值，各 64",
+    "1 rotary key": "1 个旋转键",
+    "for all 6 heads": "6 个头共用",
+    "Per token and layer the cache holds 160 numbers. Stage 2's grouped-query attention holds 2 keys and 2 values of 64: 256.": "每个 token、每一层，缓存存 160 个数。第 2 阶段的分组查询注意力存 2 个键和 2 个值，各 64：共 256。",
+    "Decoding never projects the cache up: the query is projected down into the latent instead, and W_v applied after the average.": "解码时从不把缓存升维，而是把查询降维到潜向量中，在加权平均之后再乘 W_v。",
+    # attention-loss
+    "Validation loss against the cache": "验证损失与缓存大小",
+    "The 14M model of stage 3, trained for 6,000 steps with each kind of attention. The cache is counted per token and layer.": "第 3 阶段的 14M 模型，每种注意力各训练 6,000 步。缓存按每个 token、每一层计数。",
+    "key/value heads": "KV 头",
+    "latent attention": "潜在注意力",
+    "numbers cached per token and layer, log scale": "每个 token、每一层缓存的数，对数刻度",
+    "another seed, {loss}": "另一个随机种子，{loss}",
+    "{heads} key/value heads, {loss}": "{heads} 个 KV 头，{loss}",
+    "1 key/value head, {loss}": "1 个 KV 头，{loss}",
+    "2, stage 2's, {loss}": "2 个（第 2 阶段），{loss}",
+    "latent {latent} + {rotary}, {loss}": "潜向量 {latent} + {rotary}，{loss}",
+    # attention-speed
+    "What each kind of attention costs in generation": "每种注意力在生成时的代价",
+    "Tokens per second, {n} new tokens each, with stage 4's sampler on an M5 Pro. Each section has its own scale.": "每秒 token 数，各生成 {n} 个新 token，在 M5 Pro 上用第 4 阶段的采样器。每一部分的刻度各不相同。",
+    "latent, decoded against the latent": "潜在注意力，直接对潜向量解码",
+    "latent, projected up at every step": "潜在注意力，每一步都升维",
+    "One sequence": "一个序列",
+    "1,024 sequences at once": "同时 1,024 个序列",
+    "Multi-head, 6 key/value heads": "多头注意力，6 个 KV 头",
+    "Grouped-query, 2 key/value heads": "分组查询注意力，2 个 KV 头",
+    "Multi-query, 1 key/value head": "多查询注意力，1 个 KV 头",
+    "Latent, {latent} + {rotary}": "潜在注意力，{latent} + {rotary}",
+    "Latent, {latent} + {rotary}, projected up": "潜在注意力，{latent} + {rotary}，升维",
+    # data-funnel: the rules by the names of minllm/prepare.py
+    "What the rules leave of a crawl": "规则从爬取的数据中留下多少",
+    "{pages} pages of Common Crawl, {billions} billion characters of extracted text. The bars are characters.": lambda pages, billions: f"Common Crawl 的 {pages} 个页面，提取出的文本共 {ten_times(billions)} 亿个字符。柱长是字符数。",
+    "8 files of the crawl": "爬取数据的 8 个文件",
+    "pages tagged English": "标为英文的页面",
+    "their lines of prose": "其中的正文行",
+    "pages that pass the rules": "通过规则的页面",
+    "without exact copies": "去掉完全重复",
+    "without near copies": "去掉近似重复",
+    "without lines that pages share": "去掉页面间共有的行",
+    "{share}, {pages} pages": "{share}，{pages} 个页面",
+    "Pages dropped by a rule: {items}.": lambda items: "被规则删去的页面：" + "，".join(f"{tr(rule)} {count}" for rule, count in (item.rsplit(" ", 1) for item in items.split(", "))) + "。",
+    "too short": "太短",
+    "repeats itself": "自身重复",
+    "not English": "不是英文",
+    "not words": "不像文字",
+    "symbols": "符号过多",
+    # data-loss
+    "What a model learns from each version of the text": "模型从每个版本的文本中学到什么",
+    "The 14M model, 3,000 steps on each. Loss per token on held-out text: lower is better, and comparable only within a panel.": "14M 模型，在每个版本上训练 3,000 步。留出文本上每个 token 的损失：越低越好，只能在同一面板内比较。",
+    "Trained on": "训练数据",
+    "raw pages": "原始页面",
+    "text by the rules": "按规则清洗的文本",
+    "the same without copies": "同上，再去重",
+    "Held-out pages as crawled": "留出页面，爬取原样",
+    "menus and all": "连同菜单等一切",
+    "Held-out prose": "留出正文",
+    "the same pages, cleaned": "同样的页面，清洗后",
+    "Children's stories": "儿童故事",
+    "which no model saw": "没有模型见过",
+    "The raw model is best on raw pages, whose menus it has learned. On prose and on stories the cleaned text teaches more.": "用原始页面训练的模型在原始页面上最好，因为它学会了其中的菜单。在正文和故事上，清洗后的文本教得更多。",
+    # distill-targets
+    "What a teacher says that a label does not": "教师模型给出了标签给不出的信息",
+    "The 42M model's prediction for the next token at three places of one sentence. The text itself names a single token.": "42M 模型在一句话的三个位置上对下一个 token 的预测。文本本身只给出一个 token。",
+    "the token that came next in the text": "文本中实际的下一个 token",
+    "other tokens the teacher expects": "教师模型预期的其他 token",
+    "Over {n} held-out tokens the teacher gives more than 1% to {k} tokens on average,": "在 {n} 个留出 token 上，教师模型平均给 {k} 个 token 超过 1% 的概率，",
+    "and the token that came next is its first choice {share} of the time.": "实际的下一个 token 有 {share} 是它的首选。",
+    # distill-loss
+    "A 14M student of a 42M teacher": "42M 教师模型的 14M 学生",
+    "Validation loss on the text. Left: the same 6,000 steps. Right: the same 20 minutes, the teacher's work included.": "文本上的验证损失。左：同样的 6,000 步。右：同样的 20 分钟，含教师模型的计算。",
+    "from the text alone": "只从文本学习",
+    "half text, half teacher": "一半文本，一半教师模型",
+    "from the teacher alone": "只从教师模型学习",
+    "the teacher, {loss}": "教师模型，{loss}",
+    # self-rounds
+    "Self-training against GRPO, for the same replies": "同样的回答数下，自训练与 GRPO 对比",
+    "Score on held-out prompts, greedy, against the replies sampled so far. Both methods start from the same model.": "留出提示词上的得分，贪心解码，对照目前已采样的回答数。两种方法从同一个模型出发。",
+    "self-training, one point per round": "自训练，每轮一个点",
+    "The 14M model: requested words used": "14M 模型：指定词使用率",
+    "The 0.5B model: GSM8K problems solved": "0.5B 模型：GSM8K 解题率",
+    "replies sampled": "已采样的回答数",
+    # self-stories, self-gsm8k
+    "What self-training does to the stories": "自训练对故事做了什么",
+    "1,000 sampled stories per model on held-out prompts, with the models of stage 9 for comparison.": "每个模型在留出提示词上采样 1,000 个故事，并列出第 9 阶段的模型作对比。",
+    "GRPO, LoRA with a KL penalty": "GRPO，LoRA 加 KL 惩罚",
+    "self-training": "自训练",
+    "what was asked for": "要求的正是这一项",
+    "1,319 problems, greedy replies, with 95% confidence intervals. Self-training sampled twice the replies of GRPO.": "1,319 道题，贪心解码的回答，带 95% 置信区间。自训练采样的回答是 GRPO 的两倍。",
+    "then GRPO": "再做 GRPO",
+    "or self-training": "或改做自训练",
+    # quant-levels
+    "Rounding weights to 16 values": "把权重舍入到 16 个值",
+    "One row of a query projection of the 0.5B model, {n} weights. Each orange line is a value that 4 bits can name.": "0.5B 模型某个查询投影中的一行，{n} 个权重。每条橙线是 4 位码值能表示的一个值。",
+    "The whole row shares one scale": "整行共用一个缩放因子",
+    "16 values from the row's smallest weight to its largest, {step} apart. Most weights share the few in the middle.": "16 个值从这一行最小的权重排到最大的权重，间隔 {step}。大多数权重挤在中间的几个值上。",
+    "A group of {n} weights has a scale of its own": "每组 {n} 个权重有自己的缩放因子",
+    "16 values over the range of this group alone, {step} apart. Rounding moves a weight by at most half a step.": "16 个值只覆盖这一组的范围，间隔 {step}。舍入最多把权重移动半步。",
+    "The row's range is {ratio} times that of its average group. The price of groups is a scale and an offset for each.": "这一行的范围是它平均每组范围的 {ratio} 倍。分组的代价是每组要存一个缩放因子和一个偏移量。",
+    # quant-bits
+    "What a bit width costs": "位宽的代价",
+    "Held-out loss above the unrounded model's, against the bits stored per weight: its code and its share of the scales.": "留出损失比未舍入的模型高出多少，对照每个权重存储的位数：码值本身，加上它分摊的缩放因子。",
+    "one scale per row": "每行一个缩放因子",
+    "per group of {n}": "每 {n} 个权重一组",
+    "The 14M model, loss {loss}": "14M 模型，损失 {loss}",
+    "The 0.5B model, loss {loss}": "0.5B 模型，损失 {loss}",
+    "bits per weight": "每个权重的位数",
+    "Logarithmic scale. Each line has a point for 2, 3, 4, 5, 6 and 8 bits. Points on the bottom line are at +0.001 or below.": "对数刻度。每条线在 2、3、4、5、6、8 位处各有一个点。最下面一条线上的点在 +0.001 或更低。",
+    "Circled: 4-bit codes in groups of 64, the setting used most. It costs {small} and {large}.": "圆圈：每 64 个权重一组的 4 位码值，最常用的设定。代价分别是 {small} 和 {large}。",
+    # quant-task
+    "GSM8K test problems solved by the 0.5B model at each bit width": "0.5B 模型在各位宽下的 GSM8K 测试题解题率",
+    "1,319 problems, greedy replies, with 95% confidence intervals. Codes in groups of 64, rounded to the nearest value.": "1,319 道题，贪心解码的回答，带 95% 置信区间。每 64 个权重一组编码，舍入到最近的值。",
+    "16-bit floats, {mb} MB": "16 位浮点数，{mb} MB",
+    "{bits} bits, {mb} MB": "{bits} 位，{mb} MB",
+    "The size is that of the weight file. At 5 and 6 bits the weights were rounded in memory and no file was written.": "大小指权重文件的大小。5 位和 6 位的权重在内存中舍入，没有写出文件。",
+    # quant-speed
+    "Where quantization pays": "量化在哪里划算",
+    "Generating with the 0.5B model. This repository expands packed weights for every token, and MLX does not.": "用 0.5B 模型生成。本仓库每生成一个 token 都要解包压缩的权重，MLX 不这样做。",
+    "this repository": "本仓库",
+    "Tokens per second, one sequence": "每秒 token 数，一个序列",
+    "Memory at its peak, GB": "内存峰值，GB",
+    "16-bit floats": "16 位浮点数",
+    "{bits} bits": "{bits} 位",
+    # context-pairs: the three lines at the lower right are one sentence, broken anew
+    "Turns of every rotary pair within the window": "窗口内每个旋转维度对转过的圈数",
+    "The model of 3b: 32 pairs per head, theta 10,000, trained on 256 tokens. Each method stretches it 4 times, for 1,024.": "3b 的模型：每个头 32 个维度对，theta 10,000，在 256 个 token 上训练。每种方法都把它拉伸 4 倍，用于 1,024 个 token。",
+    "pair, from the fastest to the slowest": "维度对，从转得最快到最慢",
+    "one turn": "一圈",
+    "as trained, over 256 tokens": "训练时，256 个 token 内",
+    "as it is, over 1,024": "不做改动，1,024 个 token 内",
+    "interpolated, over 1,024": "位置插值，1,024 个 token 内",
+    "NTK, over 1,024": "NTK 缩放，1,024 个 token 内",
+    "YaRN, over 1,024": "YaRN，1,024 个 token 内",
+    "on the trained band exactly": "恰好落在训练时的带上",
+    "Below one turn, a pair never": "不满一圈的维度对，",
+    "came round in training: past the": "在训练中从未转回原处：",
+    "trained angle it reads new ones.": "超出训练时的角度，便是新角度。",
+    # context-loss, context-passage
+    "Stretched, without training": "拉伸，不训练",
+    "Trained on windows of 1,024": "在 1,024 的窗口上训练",
+    "not stretched": "不拉伸",
+    "interpolated ×4": "位置插值 ×4",
+    "NTK ×4": "NTK 缩放 ×4",
+    "on 1,024 from the start": "从头在 1,024 上训练",
+    "Past the trained window, the loss rises unless the table is stretched far enough": "超出训练窗口后，除非旋转表拉伸得足够长，损失就会上升",
+    "Loss at every position of the first 2,048 tokens of 256 held-out web pages, in blocks of 32 positions.": "256 个留出网页前 2,048 个 token 中每个位置的损失，每 32 个位置为一段。",
+    "position in the page": "在页面中的位置",
+    "Dashed verticals: 256, the window the model was trained on, and 1,024, the window the stretch by 4 is meant for.": "竖虚线：256 是模型训练时的窗口，1,024 是拉伸 4 倍所针对的窗口。",
+    "A passage seen before, and how far back the model still finds it": "见过的段落，模型往回能找到多远",
+    "How much lower the loss on a passage of 48 tokens is when the same passage came earlier, against its distance.": "一段 48 个 token 的段落，若同样的段落在前文出现过，损失会低多少，对照两者的距离。",
+    "tokens between the two copies": "两份副本之间的 token 数",
+    "The loss on the second copy, subtracted from the loss on the same tokens after a different passage, over 64 pairs.": "同样的 token 跟在另一段落之后的损失，减去第二份副本上的损失，共 64 对。",
+    # speculative-round
+    "One round of speculative decoding": "投机解码的一轮",
+    "The draft guesses four tokens. The model reads them all in one pass, keeps those it agrees with, and adds one of its own.": "草稿模型猜四个 token。模型一次前向读入全部，保留它认同的，再加上一个自己的。",
+    "the draft:": "草稿模型：",
+    "4 small passes": "小模型前向 4 次",
+    "the model: 1 pass, its next token after each of them": "模型：前向 1 次，在每个位置之后给出自己的下一个 token",
+    "kept": "保留",
+    "not {text}: the model's": "不是 {text}：模型自己的",
+    "3 kept, 1 added:": "保留 3 个，加 1 个：",
+    "4 tokens for 1 pass": "前向 1 次得到 4 个 token",
+    # speculative-speed
+    "Speed with a draft": "有草稿时的速度",
+    "One reply at a time, greedy, on this laptop's GPU: tokens per second against the model alone.": "一次一个回答，贪心解码，在这台笔记本电脑的 GPU 上：每秒 token 数与模型单独运行之比。",
+    "a smaller model": "更小的模型",
+    "prompt lookup": "提示查找",
+    "the model alone": "模型单独运行",
+    "the 42M story model, drafted by the 14M one": "42M 故事模型，由 14M 模型起草",
+    "Qwen2.5-1.5B, drafted by the 0.5B model": "Qwen2.5-1.5B，由 0.5B 模型起草",
+    "Qwen2.5-7B, drafted by the 0.5B model": "Qwen2.5-7B，由 0.5B 模型起草",
+    "Qwen2.5-7B, drafted by the 1.5B model": "Qwen2.5-7B，由 1.5B 模型起草",
+    "alone {n} tokens a second": "单独运行时每秒 {n} 个 token",
+    "tokens drafted, k": "起草的 token 数 k",
+    # speculative-cost
+    "What a round yields and what it costs": "一轮的产出与代价",
+    "Four tokens drafted, greedy. Both in tokens of the model alone; the round is faster where it yields more than it costs.": "起草四个 token，贪心解码。两者都以模型单独运行时的 token 计；产出多于代价时，这一轮就更快。",
+    "yields, drafted by a smaller model": "产出，由更小的模型起草",
+    "yields, prompt lookup": "产出，提示查找",
+    "costs": "代价",
+    "the 42M story model": "42M 故事模型",
+    "drafted by the 14M one": "由 14M 模型起草",
+    "drafted by the 0.5B model": "由 0.5B 模型起草",
+    "drafted by the 1.5B model": "由 1.5B 模型起草",
+    "tokens of the model alone": "模型单独运行时的 token 数",
+    # scaling-valleys
+    "At every budget there is a best size": "每个预算都有各自的最佳规模",
+    "Final validation loss against size, one line per compute budget, darker for more.": "最终验证损失与模型规模，每个计算预算一条线，预算越大颜色越深。",
+    "The orange dot is the floor of a parabola through the lowest three runs.": "橙点是过损失最低的三次运行的抛物线的最低点。",
+    "Loss against parameters": "损失与参数量",
+    "parameters (log scale)": "参数量（对数刻度）",
+    "Tokens per parameter": "每个参数的 token 数",
+    "orange: Chinchilla's 20": "橙线：Chinchilla 的 20",
+    "Hollow dot: part of TinyStories' 131M tokens read twice. Outlined bar: the budget's smallest run is its lowest.": "空心点：TinyStories 的 131M 个 token 中有一部分读了两遍。描边柱：该预算下最小的运行损失最低。",
+    # scaling-prediction
+    "A law fitted on small budgets, asked about a larger one": "在小预算上拟合的定律，预测更大的预算",
+    "L(N, D) fitted to every run below {budget} FLOPs, then asked for the runs at {budget2}, which it has not seen.": "L(N, D) 拟合 {budget} FLOPs 以下的所有运行，再预测它没见过的 {budget2} 上的运行。",
+    "The runs at {budget} FLOPs": "{budget} FLOPs 上的运行",
+    "parameters": "参数量",
+    "measured": "实测",
+    "predicted": "预测",
+    "the loss no model reaches": "任何模型都达不到的损失",
+    "how fast size helps": "规模带来的收益有多快",
+    "how fast tokens help": "token 带来的收益有多快",
+    "The largest miss is {worst}. Fitted on every run, the law misses one of its own by {own}: {params}M parameters on {tokens}M tokens.": "最大的偏差是 {worst}。用所有运行拟合时，定律在其中一次运行上偏差 {own}：{params}M 参数，{tokens}M 个 token。",
+    # pipeline: the stages and side topics by their short names on the site (site/src/words.js)
+    "The pipeline": "流水线",
+    "Ten stages in order, from raw text to a model that other tools run. A side topic branches off the stage it changes.": "十个阶段依次相接，从原始文本到其他工具能运行的模型。支线从它所改动的阶段分出。",
+    "From scratch: a 14M model, trained here": "从零开始：本书自己训练的 14M 模型",
+    "Post-training: that model, and an open 0.5B one": "后训练：这个模型，以及公开的 0.5B 模型",
+    "Model": "模型",
+    "Pretraining": "预训练",
+    "Inference": "推理",
+    "Weights": "权重",
+    "Fine-tuning": "微调",
+    "Evaluation": "评估",
+    "Export": "导出",
+    "Experts": "混合专家",
+    "Context": "长上下文",
+    "Latent attention": "潜在注意力",
+    "Distillation": "蒸馏",
+    "Data": "数据",
+    "Scaling": "缩放定律",
+    "Structured output": "结构化输出",
+    "Speculative": "投机解码",
+    "Batching": "连续批处理",
+    "Tool calling": "工具调用",
+    "Multiple choice": "多项选择",
+    "Judge": "裁判",
+    "Safety": "安全",
+    "Self-training": "自训练",
+    "Tool RL": "带工具的强化学习",
+    "Reasoning": "推理模型",
+    "Quantization": "量化",
+    "A side topic uses what its stage built, and the chain does not depend on it.": "支线用到所属阶段构建的东西，主线不依赖支线。",
+}
+
+
+def field(name):
+    """What a {field} of a pattern of ZH matches."""
+    return r".+?" if name.startswith(("text", "words", "items")) else VALUE
+
+
+PATTERNS = [(key, re.compile(re.sub(r"\\\{(\w+)\\\}", lambda m: f"(?P<{m[1]}>{field(m[1])})", re.escape(key)))) for key in ZH if "{" in key]
+USED = set()  # the entries of ZH and KEEP that a figure printed
+
+
+def tr(s):
+    """A string as the figure prints it: with --lang zh its Chinese, by ZH; data, numbers and the names in KEEP as they are."""
+    if LANG == "en" or isinstance(s, Verbatim) or not re.search("[A-Za-z]", s) or PLAIN.fullmatch(s):
+        return s
+    key = f"{s} ({s.sense})" if isinstance(s, Sense) else s
+    if key in KEEP:
+        USED.add(key)
+        return s
+    if key in ZH:
+        USED.add(key)
+        return ZH[key]
+    found = [(key, m) for key, pattern in PATTERNS if (m := pattern.fullmatch(s))]
+    if not found:
+        sys.exit(f"--lang zh: no Chinese for {s!r}; add it to ZH in {__file__}")
+    if len(found) > 1:
+        sys.exit(f"--lang zh: {s!r} fits more than one pattern of ZH: {[key for key, _ in found]}")
+    key, m = found[0]
+    USED.add(key)
+    fields = {name: tr(value) if name.startswith("words") else value for name, value in m.groupdict().items()}
+    return ZH[key](**fields) if callable(ZH[key]) else ZH[key].format(**fields)
 
 
 tokenizer_vocab()
@@ -2336,3 +3159,5 @@ if os.path.exists("runs/eval/gsm8k-dpo-gsm8k-nll.json"):
     dpo_curves()
     dpo_test()
 pipeline(done={1, 2, 3, 4, 5, 6, 7, 8, 9, 10, "2a", "2b", "2c", "3a", "3b", "3c", "4a", "4b", "4c", "6a", "7a", "7b", "8a", "8b", "9a", "9b", "9c", "10a"})
+if LANG == "zh" and (KEEP | set(ZH)) - USED:
+    sys.exit(f"--lang zh: no figure printed these entries of ZH and KEEP: {sorted((KEEP | set(ZH)) - USED)}")
