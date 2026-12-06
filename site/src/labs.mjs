@@ -9,7 +9,7 @@ export const labs = [
   { note: "02-model", after: "model-attention.svg", name: "attention", title: { en: "See what a token reads", zh: "看一个 token 读取什么" } },
   { note: "02a-moe", after: "moe-routing.svg", name: "routing", title: { en: "Look into each expert", zh: "看看每个专家" } },
   { note: "03-pretraining", after: "pretraining-loss.svg", name: "run", title: { en: "Read the run off, step by step", zh: "逐步查看这次运行" } },
-  { note: "03a-distillation", after: "distill-targets.svg", name: "temperature", title: { en: "Turn the teacher's temperature", zh: "调节教师的温度" } },
+  { note: "03a-distillation", after: "distill-targets.svg", name: "temperature", title: { en: "Turn the teacher's temperature", zh: "调节教师模型的温度" } },
   { note: "04-inference", before: "picking-a-token", name: "generate", title: { en: "Run the model in your browser", zh: "在浏览器里运行模型" } },
   { note: "04-inference", before: "the-cache", name: "sampling", title: { en: "Turn the three knobs of sampling", zh: "调节采样的三个参数" } },
   { note: "04-inference", after: "inference-work.svg", name: "cache", title: { en: "Count the work, token by token", zh: "逐个 token 计算工作量" } },
