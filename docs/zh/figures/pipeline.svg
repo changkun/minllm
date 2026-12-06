@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="420" viewBox="0 0 720 420" role="img"><title>流水线</title><desc>十个阶段依次相接，从原始文本到其他工具能运行的模型。支线从它所改动的阶段分出。</desc><style>text{font-family:system-ui,-apple-system,'Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC','Source Han Sans SC','WenQuanYi Micro Hei',sans-serif}.f-surface{fill:#fcfcfb}.s-surface{stroke:#fcfcfb}.f-ink{fill:#0b0b0b}.s-ink{stroke:#0b0b0b}.f-ink2{fill:#52514e}.s-ink2{stroke:#52514e}.f-muted{fill:#898781}.s-muted{stroke:#898781}.f-grid{fill:#e1e0d9}.s-grid{stroke:#e1e0d9}.f-axis{fill:#c3c2b7}.s-axis{stroke:#c3c2b7}.f-s1{fill:#2a78d6}.s-s1{stroke:#2a78d6}.f-s2{fill:#eb6834}.s-s2{stroke:#eb6834}.f-s3{fill:#1baf7a}.s-s3{stroke:#1baf7a}@media(prefers-color-scheme:dark){.f-surface{fill:#1a1a19}.s-surface{stroke:#1a1a19}.f-ink{fill:#f0efec}.s-ink{stroke:#f0efec}.f-ink2{fill:#c3c2b7}.s-ink2{stroke:#c3c2b7}.f-muted{fill:#898781}.s-muted{stroke:#898781}.f-grid{fill:#2c2c2a}.s-grid{stroke:#2c2c2a}.f-axis{fill:#383835}.s-axis{stroke:#383835}.f-s1{fill:#3987e5}.s-s1{stroke:#3987e5}.f-s2{fill:#d95926}.s-s2{stroke:#d95926}.f-s3{fill:#199e70}.s-s3{stroke:#199e70}}</style>
+<rect class="f-surface s-grid" x="0.5" y="0.5" width="719" height="419" rx="8" stroke-width="1"/>
+<text class="f-ink" x="24" y="31" font-size="14" text-anchor="start" font-weight="600">流水线</text>
+<text class="f-ink2" x="24" y="50" font-size="12" text-anchor="start">十个阶段依次相接，从原始文本到其他工具能运行的模型。支线从它所改动的阶段分出。</text>
+<text class="f-muted" x="20" y="84" font-size="11" text-anchor="start">从零开始：本书自己训练的 14M 模型</text>
+<rect class="f-s1 s-s1" x="20" y="96" width="98" height="40" rx="6" stroke-width="1" fill-opacity="0.12"/>
+<text class="f-muted" x="32" y="121" font-size="11" text-anchor="start">1</text>
+<text class="f-ink" x="44" y="121" font-size="12" text-anchor="start" font-weight="600">分词器</text>
+<rect class="f-s1 s-s1" x="134" y="96" width="98" height="40" rx="6" stroke-width="1" fill-opacity="0.12"/>
+<text class="f-muted" x="146" y="121" font-size="11" text-anchor="start">2</text>
+<text class="f-ink" x="158" y="121" font-size="12" text-anchor="start" font-weight="600">模型</text>
+<path class="s-muted " d="M120 116 L132 116" fill="none" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path class="s-muted " d="M125.7 113 L132 116 L125.7 119" fill="none" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<line class="s-axis" x1="148" y1="136" x2="148" y2="191" stroke-width="1.5" stroke-linecap="round"/>
+<line class="s-axis" x1="148" y1="149" x2="156" y2="149" stroke-width="1.5" stroke-linecap="round"/>
+<text class="f-muted" x="160" y="153" font-size="11" text-anchor="start">2a</text>
+<text class="f-ink" x="176.3" y="153" font-size="11" text-anchor="start">混合专家</text>
+<line class="s-axis" x1="148" y1="170" x2="156" y2="170" stroke-width="1.5" stroke-linecap="round"/>
+<text class="f-muted" x="160" y="174" font-size="11" text-anchor="start">2b</text>
+<text class="f-ink" x="176.3" y="174" font-size="11" text-anchor="start">长上下文</text>
+<line class="s-axis" x1="148" y1="191" x2="156" y2="191" stroke-width="1.5" stroke-linecap="round"/>
+<text class="f-muted" x="160" y="195" font-size="11" text-anchor="start">2c</text>
+<text class="f-ink" x="176.3" y="195" font-size="11" text-anchor="start">潜在注意力</text>
+<rect class="f-s1 s-s1" x="248" y="96" width="98" height="40" rx="6" stroke-width="1" fill-opacity="0.12"/>
+<text class="f-muted" x="260" y="121" font-size="11" text-anchor="start">3</text>
+<text class="f-ink" x="272" y="121" font-size="12" text-anchor="start" font-weight="600">预训练</text>
+<path class="s-muted " d="M234 116 L246 116" fill="none" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path class="s-muted " d="M239.7 113 L246 116 L239.7 119" fill="none" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<line class="s-axis" x1="262" y1="136" x2="262" y2="191" stroke-width="1.5" stroke-linecap="round"/>
+<line class="s-axis" x1="262" y1="149" x2="270" y2="149" stroke-width="1.5" stroke-linecap="round"/>
+<text class="f-muted" x="274" y="153" font-size="11" text-anchor="start">3a</text>
+<text class="f-ink" x="290.3" y="153" font-size="11" text-anchor="start">蒸馏</text>
+<line class="s-axis" x1="262" y1="170" x2="270" y2="170" stroke-width="1.5" stroke-linecap="round"/>
+<text class="f-muted" x="274" y="174" font-size="11" text-anchor="start">3b</text>
+<text class="f-ink" x="290.3" y="174" font-size="11" text-anchor="start">数据</text>
+<line class="s-axis" x1="262" y1="191" x2="270" y2="191" stroke-width="1.5" stroke-linecap="round"/>
+<text class="f-muted" x="274" y="195" font-size="11" text-anchor="start">3c</text>
+<text class="f-ink" x="290.3" y="195" font-size="11" text-anchor="start">缩放定律</text>
+<rect class="f-s1 s-s1" x="362" y="96" width="98" height="40" rx="6" stroke-width="1" fill-opacity="0.12"/>
+<text class="f-muted" x="374" y="121" font-size="11" text-anchor="start">4</text>
+<text class="f-ink" x="386" y="121" font-size="12" text-anchor="start" font-weight="600">推理</text>
+<path class="s-muted " d="M348 116 L360 116" fill="none" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path class="s-muted " d="M353.7 113 L360 116 L353.7 119" fill="none" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<line class="s-axis" x1="376" y1="136" x2="376" y2="191" stroke-width="1.5" stroke-linecap="round"/>
+<line class="s-axis" x1="376" y1="149" x2="384" y2="149" stroke-width="1.5" stroke-linecap="round"/>
+<text class="f-muted" x="388" y="153" font-size="11" text-anchor="start">4a</text>
+<text class="f-ink" x="404.3" y="153" font-size="11" text-anchor="start">结构化输出</text>
+<line class="s-axis" x1="376" y1="170" x2="384" y2="170" stroke-width="1.5" stroke-linecap="round"/>
+<text class="f-muted" x="388" y="174" font-size="11" text-anchor="start">4b</text>
+<text class="f-ink" x="404.3" y="174" font-size="11" text-anchor="start">投机解码</text>
+<line class="s-axis" x1="376" y1="191" x2="384" y2="191" stroke-width="1.5" stroke-linecap="round"/>
+<text class="f-muted" x="388" y="195" font-size="11" text-anchor="start">4c</text>
+<text class="f-ink" x="404.3" y="195" font-size="11" text-anchor="start">连续批处理</text>
+<text class="f-muted" x="81" y="256" font-size="11" text-anchor="start">后训练：这个模型，以及公开的 0.5B 模型</text>
+<rect class="f-s1 s-s1" x="20" y="268" width="98" height="40" rx="6" stroke-width="1" fill-opacity="0.12"/>
+<text class="f-muted" x="32" y="293" font-size="11" text-anchor="start">5</text>
+<text class="f-ink" x="44" y="293" font-size="12" text-anchor="start" font-weight="600">权重</text>
+<rect class="f-s1 s-s1" x="134" y="268" width="98" height="40" rx="6" stroke-width="1" fill-opacity="0.12"/>
+<text class="f-muted" x="146" y="293" font-size="11" text-anchor="start">6</text>
+<text class="f-ink" x="158" y="293" font-size="12" text-anchor="start" font-weight="600">微调</text>
+<path class="s-muted " d="M120 288 L132 288" fill="none" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path class="s-muted " d="M125.7 285 L132 288 L125.7 291" fill="none" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<line class="s-axis" x1="148" y1="308" x2="148" y2="321" stroke-width="1.5" stroke-linecap="round"/>
+<line class="s-axis" x1="148" y1="321" x2="156" y2="321" stroke-width="1.5" stroke-linecap="round"/>
+<text class="f-muted" x="160" y="325" font-size="11" text-anchor="start">6a</text>
+<text class="f-ink" x="176.3" y="325" font-size="11" text-anchor="start">工具调用</text>
+<rect class="f-s1 s-s1" x="248" y="268" width="98" height="40" rx="6" stroke-width="1" fill-opacity="0.12"/>
+<text class="f-muted" x="260" y="293" font-size="11" text-anchor="start">7</text>
+<text class="f-ink" x="272" y="293" font-size="12" text-anchor="start" font-weight="600">评估</text>
+<path class="s-muted " d="M234 288 L246 288" fill="none" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path class="s-muted " d="M239.7 285 L246 288 L239.7 291" fill="none" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<line class="s-axis" x1="262" y1="308" x2="262" y2="342" stroke-width="1.5" stroke-linecap="round"/>
+<line class="s-axis" x1="262" y1="321" x2="270" y2="321" stroke-width="1.5" stroke-linecap="round"/>
+<text class="f-muted" x="274" y="325" font-size="11" text-anchor="start">7a</text>
+<text class="f-ink" x="290.3" y="325" font-size="11" text-anchor="start">多项选择</text>
+<line class="s-axis" x1="262" y1="342" x2="270" y2="342" stroke-width="1.5" stroke-linecap="round"/>
+<text class="f-muted" x="274" y="346" font-size="11" text-anchor="start">7b</text>
+<text class="f-ink" x="290.3" y="346" font-size="11" text-anchor="start">裁判</text>
+<rect class="f-s1 s-s1" x="362" y="268" width="98" height="40" rx="6" stroke-width="1" fill-opacity="0.12"/>
+<text class="f-muted" x="374" y="293" font-size="11" text-anchor="start">8</text>
+<text class="f-ink" x="386" y="293" font-size="12" text-anchor="start" font-weight="600">RLHF</text>
+<path class="s-muted " d="M348 288 L360 288" fill="none" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path class="s-muted " d="M353.7 285 L360 288 L353.7 291" fill="none" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<line class="s-axis" x1="376" y1="308" x2="376" y2="342" stroke-width="1.5" stroke-linecap="round"/>
+<line class="s-axis" x1="376" y1="321" x2="384" y2="321" stroke-width="1.5" stroke-linecap="round"/>
+<text class="f-muted" x="388" y="325" font-size="11" text-anchor="start">8a</text>
+<text class="f-ink" x="404.3" y="325" font-size="11" text-anchor="start">安全</text>
+<line class="s-axis" x1="376" y1="342" x2="384" y2="342" stroke-width="1.5" stroke-linecap="round"/>
+<text class="f-muted" x="388" y="346" font-size="11" text-anchor="start">8b</text>
+<text class="f-ink" x="404.3" y="346" font-size="11" text-anchor="start">DPO</text>
+<rect class="f-s1 s-s1" x="476" y="268" width="98" height="40" rx="6" stroke-width="1" fill-opacity="0.12"/>
+<text class="f-muted" x="488" y="293" font-size="11" text-anchor="start">9</text>
+<text class="f-ink" x="500" y="293" font-size="12" text-anchor="start" font-weight="600">RLVR</text>
+<path class="s-muted " d="M462 288 L474 288" fill="none" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path class="s-muted " d="M467.7 285 L474 288 L467.7 291" fill="none" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<line class="s-axis" x1="490" y1="308" x2="490" y2="363" stroke-width="1.5" stroke-linecap="round"/>
+<line class="s-axis" x1="490" y1="321" x2="498" y2="321" stroke-width="1.5" stroke-linecap="round"/>
+<text class="f-muted" x="502" y="325" font-size="11" text-anchor="start">9a</text>
+<text class="f-ink" x="518.3" y="325" font-size="11" text-anchor="start">自训练</text>
+<line class="s-axis" x1="490" y1="342" x2="498" y2="342" stroke-width="1.5" stroke-linecap="round"/>
+<text class="f-muted" x="502" y="346" font-size="11" text-anchor="start">9b</text>
+<text class="f-ink" x="518.3" y="346" font-size="11" text-anchor="start">带工具的强化学习</text>
+<line class="s-axis" x1="490" y1="363" x2="498" y2="363" stroke-width="1.5" stroke-linecap="round"/>
+<text class="f-muted" x="502" y="367" font-size="11" text-anchor="start">9c</text>
+<text class="f-ink" x="518.3" y="367" font-size="11" text-anchor="start">推理模型</text>
+<rect class="f-s1 s-s1" x="590" y="268" width="98" height="40" rx="6" stroke-width="1" fill-opacity="0.12"/>
+<text class="f-muted" x="602" y="293" font-size="11" text-anchor="start">10</text>
+<text class="f-ink" x="618" y="293" font-size="12" text-anchor="start" font-weight="600">导出</text>
+<path class="s-muted " d="M576 288 L588 288" fill="none" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path class="s-muted " d="M581.7 285 L588 288 L581.7 291" fill="none" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<line class="s-axis" x1="604" y1="308" x2="604" y2="321" stroke-width="1.5" stroke-linecap="round"/>
+<line class="s-axis" x1="604" y1="321" x2="612" y2="321" stroke-width="1.5" stroke-linecap="round"/>
+<text class="f-muted" x="616" y="325" font-size="11" text-anchor="start">10a</text>
+<text class="f-ink" x="638.5" y="325" font-size="11" text-anchor="start">量化</text>
+<path class="s-muted " d="M462 116 L481.5 116 L481.5 236 L69 236 L69 266" fill="none" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path class="s-muted " d="M72 259.7 L69 266 L66 259.7" fill="none" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<text class="f-muted" x="24" y="402" font-size="11" text-anchor="start">支线用到所属阶段构建的东西，主线不依赖支线。</text>
+</svg>

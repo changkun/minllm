@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="300" viewBox="0 0 720 300" role="img"><title>模型从每个版本的文本中学到什么</title><desc>14M 模型，在每个版本上训练 3,000 步。留出文本上每个 token 的损失：越低越好，只能在同一面板内比较。</desc><style>text{font-family:system-ui,-apple-system,'Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC','Source Han Sans SC','WenQuanYi Micro Hei',sans-serif}.f-surface{fill:#fcfcfb}.s-surface{stroke:#fcfcfb}.f-ink{fill:#0b0b0b}.s-ink{stroke:#0b0b0b}.f-ink2{fill:#52514e}.s-ink2{stroke:#52514e}.f-muted{fill:#898781}.s-muted{stroke:#898781}.f-grid{fill:#e1e0d9}.s-grid{stroke:#e1e0d9}.f-axis{fill:#c3c2b7}.s-axis{stroke:#c3c2b7}.f-s1{fill:#2a78d6}.s-s1{stroke:#2a78d6}.f-s2{fill:#eb6834}.s-s2{stroke:#eb6834}.f-s3{fill:#1baf7a}.s-s3{stroke:#1baf7a}@media(prefers-color-scheme:dark){.f-surface{fill:#1a1a19}.s-surface{stroke:#1a1a19}.f-ink{fill:#f0efec}.s-ink{stroke:#f0efec}.f-ink2{fill:#c3c2b7}.s-ink2{stroke:#c3c2b7}.f-muted{fill:#898781}.s-muted{stroke:#898781}.f-grid{fill:#2c2c2a}.s-grid{stroke:#2c2c2a}.f-axis{fill:#383835}.s-axis{stroke:#383835}.f-s1{fill:#3987e5}.s-s1{stroke:#3987e5}.f-s2{fill:#d95926}.s-s2{stroke:#d95926}.f-s3{fill:#199e70}.s-s3{stroke:#199e70}}</style>
+<rect class="f-surface s-grid" x="0.5" y="0.5" width="719" height="299" rx="8" stroke-width="1"/>
+<text class="f-ink" x="24" y="31" font-size="14" text-anchor="start" font-weight="600">模型从每个版本的文本中学到什么</text>
+<text class="f-ink2" x="24" y="50" font-size="12" text-anchor="start">14M 模型，在每个版本上训练 3,000 步。留出文本上每个 token 的损失：越低越好，只能在同一面板内比较。</text>
+<text class="f-ink" x="64" y="80" font-size="12" text-anchor="start">训练数据</text>
+<circle class="f-axis s-surface" cx="148" cy="76" r="4" stroke-width="2"/>
+<text class="f-ink2" x="162" y="80" font-size="12" text-anchor="start">原始页面</text>
+<circle class="f-s1 s-surface" cx="236" cy="76" r="4" stroke-width="2"/>
+<text class="f-ink2" x="250" y="80" font-size="12" text-anchor="start">按规则清洗的文本</text>
+<circle class="f-s2 s-surface" cx="372" cy="76" r="4" stroke-width="2"/>
+<text class="f-ink2" x="386" y="80" font-size="12" text-anchor="start">同上，再去重</text>
+<text class="f-ink" x="64" y="110" font-size="12" text-anchor="start" font-weight="600">留出页面，爬取原样</text>
+<text class="f-muted" x="64" y="125" font-size="11" text-anchor="start">连同菜单等一切</text>
+<line class="s-axis" x1="64" y1="134" x2="64" y2="238" stroke-width="1" stroke-linecap="round"/>
+<path class="f-axis" d="M64 142 H137.3 a4 4 0 0 1 4 4 V156 a4 4 0 0 1 -4 4 H64 Z"/>
+<text class="f-ink" x="149.3" y="156" font-size="12" text-anchor="start">2.67</text>
+<path class="f-s1" d="M64 176 H186.1 a4 4 0 0 1 4 4 V190 a4 4 0 0 1 -4 4 H64 Z"/>
+<text class="f-ink" x="198.1" y="190" font-size="12" text-anchor="start">4.37</text>
+<path class="f-s2" d="M64 210 H182.4 a4 4 0 0 1 4 4 V224 a4 4 0 0 1 -4 4 H64 Z"/>
+<text class="f-ink" x="194.4" y="224" font-size="12" text-anchor="start">4.24</text>
+<text class="f-ink" x="284" y="110" font-size="12" text-anchor="start" font-weight="600">留出正文</text>
+<text class="f-muted" x="284" y="125" font-size="11" text-anchor="start">同样的页面，清洗后</text>
+<line class="s-axis" x1="284" y1="134" x2="284" y2="238" stroke-width="1" stroke-linecap="round"/>
+<path class="f-axis" d="M284 142 H381.8 a4 4 0 0 1 4 4 V156 a4 4 0 0 1 -4 4 H284 Z"/>
+<text class="f-ink" x="393.8" y="156" font-size="12" text-anchor="start">3.52</text>
+<path class="f-s1" d="M284 176 H375.9 a4 4 0 0 1 4 4 V190 a4 4 0 0 1 -4 4 H284 Z"/>
+<text class="f-ink" x="387.9" y="190" font-size="12" text-anchor="start">3.32</text>
+<path class="f-s2" d="M284 210 H375.3 a4 4 0 0 1 4 4 V224 a4 4 0 0 1 -4 4 H284 Z"/>
+<text class="f-ink" x="387.3" y="224" font-size="12" text-anchor="start">3.30</text>
+<text class="f-ink" x="504" y="110" font-size="12" text-anchor="start" font-weight="600">儿童故事</text>
+<text class="f-muted" x="504" y="125" font-size="11" text-anchor="start">没有模型见过</text>
+<line class="s-axis" x1="504" y1="134" x2="504" y2="238" stroke-width="1" stroke-linecap="round"/>
+<path class="f-axis" d="M504 142 H596.7 a4 4 0 0 1 4 4 V156 a4 4 0 0 1 -4 4 H504 Z"/>
+<text class="f-ink" x="608.7" y="156" font-size="12" text-anchor="start">3.35</text>
+<path class="f-s1" d="M504 176 H588.4 a4 4 0 0 1 4 4 V190 a4 4 0 0 1 -4 4 H504 Z"/>
+<text class="f-ink" x="600.4" y="190" font-size="12" text-anchor="start">3.06</text>
+<path class="f-s2" d="M504 210 H587.4 a4 4 0 0 1 4 4 V224 a4 4 0 0 1 -4 4 H504 Z"/>
+<text class="f-ink" x="599.4" y="224" font-size="12" text-anchor="start">3.03</text>
+<text class="f-muted" x="24" y="280" font-size="11" text-anchor="start">用原始页面训练的模型在原始页面上最好，因为它学会了其中的菜单。在正文和故事上，清洗后的文本教得更多。</text>
+</svg>
