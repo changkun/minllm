@@ -2434,7 +2434,7 @@ ZH = {
     # evaluation-scores
     "What fine-tuning did, measured on the task": "在任务上测量微调的效果",
     "Greedy replies to held-out prompts, with 95% confidence intervals. It helped on one task and hurt on the other.": "对留出提示词贪心解码的回答，带 95% 置信区间。微调在一个任务上有帮助，在另一个任务上有害。",
-    "Words: requested words used": "words 任务：指定词使用率",
+    "Words: requested words used": "指定词任务：指定词使用率",
     "14M base": "14M 基础模型",
     "fine-tuned": "微调后",
     "GSM8K: problems solved": "GSM8K：解题率",
@@ -2580,7 +2580,7 @@ ZH = {
     "The 0.5B model on MMLU, five examples. Its confidence is the probability of the letter it picks, among the four letters.": "0.5B 模型做 MMLU，5 个示例。它的信心是所选字母在四个字母中的概率。",
     "confidence in its pick": "对所选答案的信心",
     "Share answered right": "答对的比例",
-    "as sure as right": "信心与正确率相等",
+    "as sure as right": "信心与准确率相等",
     "On average the confidence is {gap} away from the share that is right.": "信心与答对的比例平均相差 {gap}。",
     # choice-models
     "Four models on MMLU": "四个模型做 MMLU",
@@ -2858,7 +2858,7 @@ ZH = {
     "Over {n} held-out tokens the teacher gives more than 1% to {k} tokens on average,": "在 {n} 个留出 token 上，教师模型平均给 {k} 个 token 超过 1% 的概率，",
     "and the token that came next is its first choice {share} of the time.": "实际的下一个 token 有 {share} 是它的首选。",
     # distill-loss
-    "A 14M student of a 42M teacher": "42M 教师模型的 14M 学生",
+    "A 14M student of a 42M teacher": "42M 教师模型的 14M 学生模型",
     "Validation loss on the text. Left: the same 6,000 steps. Right: the same 20 minutes, the teacher's work included.": "文本上的验证损失。左：同样的 6,000 步。右：同样的 20 分钟，含教师模型的计算。",
     "from the text alone": "只从文本学习",
     "half text, half teacher": "一半文本，一半教师模型",
@@ -2975,8 +2975,8 @@ ZH = {
     "drafted by the 1.5B model": "由 1.5B 模型起草",
     "tokens of the model alone": "模型单独运行时的 token 数",
     # scaling-valleys
-    "At every budget there is a best size": "每个预算都有各自的最佳规模",
-    "Final validation loss against size, one line per compute budget, darker for more.": "最终验证损失与模型规模，每个计算预算一条线，预算越大颜色越深。",
+    "At every budget there is a best size": "每种预算都有各自的最佳规模",
+    "Final validation loss against size, one line per compute budget, darker for more.": "最终验证损失与模型规模，每种计算预算一条线，预算越大颜色越深。",
     "The orange dot is the floor of a parabola through the lowest three runs.": "橙点是过损失最低的三次运行的抛物线的最低点。",
     "Loss against parameters": "损失与参数量",
     "parameters (log scale)": "参数量（对数刻度）",

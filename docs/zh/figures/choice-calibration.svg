@@ -33,7 +33,7 @@
 <circle class="f-s1 s-surface" cx="270.2" cy="171.3" r="4" stroke-width="2"/>
 <circle class="f-s1 s-surface" cx="308" cy="159.7" r="4" stroke-width="2"/>
 <circle class="f-s1 s-surface" cx="349.7" cy="121.6" r="4" stroke-width="2"/>
-<text class="f-muted" x="356" y="110" font-size="12" text-anchor="end">信心与正确率相等</text>
+<text class="f-muted" x="356" y="110" font-size="12" text-anchor="end">信心与准确率相等</text>
 <text class="f-ink" x="440" y="80" font-size="12" text-anchor="start" font-weight="600">占题目的比例</text>
 <line class="s-axis" x1="440" y1="272" x2="680" y2="272" stroke-width="1" stroke-linecap="round"/>
 <line class="s-axis" x1="440" y1="272" x2="440" y2="276" stroke-width="1" stroke-linecap="round"/>

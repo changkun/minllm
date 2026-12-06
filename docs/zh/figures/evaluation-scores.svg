@@ -2,7 +2,7 @@
 <rect class="f-surface s-grid" x="0.5" y="0.5" width="719" height="259" rx="8" stroke-width="1"/>
 <text class="f-ink" x="24" y="31" font-size="14" text-anchor="start" font-weight="600">在任务上测量微调的效果</text>
 <text class="f-ink2" x="24" y="50" font-size="12" text-anchor="start">对留出提示词贪心解码的回答，带 95% 置信区间。微调在一个任务上有帮助，在另一个任务上有害。</text>
-<text class="f-ink" x="24" y="78" font-size="12" text-anchor="start" font-weight="600">words 任务：指定词使用率</text>
+<text class="f-ink" x="24" y="78" font-size="12" text-anchor="start" font-weight="600">指定词任务：指定词使用率</text>
 <line class="s-axis" x1="150" y1="92" x2="150" y2="172" stroke-width="1" stroke-linecap="round"/>
 <text class="f-ink" x="140" y="114" font-size="12" text-anchor="end">14M 基础模型</text>
 <path class="f-s1" d="M150 100 H162.2 a4 4 0 0 1 4 4 V114 a4 4 0 0 1 -4 4 H150 Z"/>
