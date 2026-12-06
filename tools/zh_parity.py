@@ -173,7 +173,15 @@ def parse(text):
                         j += 1
                         continue
                     break
-                if LIST_ITEM.match(nxt) or FENCE.match(nxt) or HEADING.match(nxt) or TABLE_LINE.match(nxt):
+                nm = LIST_ITEM.match(nxt)
+                if nm and nm.group(1)[0].isdigit() and nm.group(1)[:-1] != '1':
+                    # A wrapped line that begins with a number and a stop ("2024) a small layer")
+                    # continues the paragraph: an ordered item not numbered 1 starts only as the
+                    # next item of an ordered list, at or left of this item's own marker.
+                    sibling = m.group(1)[0].isdigit() and len(nxt) - len(nxt.lstrip()) < m.end()
+                    if not sibling:
+                        nm = None
+                if nm or FENCE.match(nxt) or HEADING.match(nxt) or TABLE_LINE.match(nxt):
                     break
                 body.append(nxt.strip())
                 j += 1
