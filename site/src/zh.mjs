@@ -134,3 +134,20 @@ export function keepShortCells(html, max = 8) {
     return `<${tag}${styled}>${inner}</${tag}>`;
   });
 }
+
+// A paragraph or a list item does not end on a line of one or two characters.
+// Its last characters are bound in a span that does not wrap, so the last line
+// holds at least three; `text-wrap: pretty` does not do this for Chinese text.
+// Only a plain ending is bound: one that has a tag or an entity among its last
+// characters stays as it is, and so does one with no Chinese in it (a quoted
+// English passage). A space at the front of the ending stays outside the span.
+export function keepLastLine(html, n = 4) {
+  const tail = new RegExp(`([^<>&]{${n}})(</(?:p|li)>)`, "gu");
+  return html.replace(tail, (whole, last, close, at, all) => {
+    if (/&[a-z#0-9]*$/i.test(all.slice(Math.max(0, at - 10), at))) return whole; // the ending starts inside an entity
+    const lead = last.match(/^\s*/)[0];
+    const body = last.slice(lead.length);
+    if ([...body].length < 3 || /\s$/.test(body) || !WIDE.test(body)) return whole;
+    return `${lead}<span style="white-space:nowrap">${body}</span>${close}`;
+  });
+}

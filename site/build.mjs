@@ -44,7 +44,7 @@ import { landing } from "./src/landing.mjs";
 import { page } from "./src/layout.mjs";
 import { REPO, pages } from "./src/structure.mjs";
 import { WORDS, bookName } from "./src/words.js";
-import { githubSlug, keepShortCells, tighten } from "./src/zh.mjs";
+import { githubSlug, keepLastLine, keepShortCells, tighten } from "./src/zh.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
@@ -146,7 +146,7 @@ export function render(source, base, lang = "en", title = null) {
   // A figure is a paragraph that holds one image, and a table gets a frame that scrolls on a narrow screen.
   html = html.replace(/<p><img src="figures\/([^"]+)" alt="([^"]*)"[^>]*><\/p>/g, (_, name, alt) => figure(name, alt, lang));
   html = html.replace(/<table class="table">/g, '<div class="table-frame"><table class="table">').replace(/<\/table>/g, "</table></div>");
-  if (lang === "zh") html = keepShortCells(tighten(html));
+  if (lang === "zh") html = keepLastLine(keepShortCells(tighten(html)));
   return { html, headings: env.headings };
 }
 
