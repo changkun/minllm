@@ -262,7 +262,7 @@ export default ({ vocabulary, next, gpu, cpu }) => {
       },
       {
         seconds: 8,
-        caption: `For one sequence on the GPU the cache changes nothing.\nOnce the arithmetic matters it is ${Math.min(...gains)} to ${Math.max(...gains)} times faster.`,
+        caption: `For one sequence on the GPU the cache does not help.\nOnce the arithmetic matters it is ${Math.min(...gains)} to ${Math.max(...gains)} times faster.`,
         draw(s) {
           const seconds = (v) => `${v.toFixed(v < 10 ? 2 : 1)} s`;
           const peak = Math.max(...timed.map((run) => run.gain));
