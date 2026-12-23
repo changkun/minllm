@@ -42,7 +42,11 @@ def family(dim, vocab_size=4096, seq_len=256):
 
 
 def flops(n_params, tokens):
-    """The compute of a training run, 6 N D. Attention over the window adds a few percent that this leaves out."""
+    """
+    The compute of a training run, 6 N D. This leaves out the attention scores,
+    12 x layers x dim x window per token over the full window: 9 to 18 percent
+    more for the models of the family, the most for the smallest.
+    """
     return 6 * n_params * tokens
 
 
