@@ -6,35 +6,41 @@ Code: [`scripts/train.py`](../scripts/train.py),
 [`minllm/data.py`](../minllm/data.py) ·
 Log of the reference run: [`runs/base/log.jsonl`](../runs/base/log.jsonl)
 
-Pretraining gives the model its knowledge of language. The task is the
-simplest one there is: read some text, predict the next token. Nobody labels
-anything. The text is its own supervision, which is why this stage can use
-more data than any other.
+Pretraining gives the model its knowledge of language. The task is simple:
+read some text, predict the next token. Nobody has to label anything, because
+the text itself holds the answers, so this stage can use more data than any
+other. Here 20 minutes on a laptop turn the random weights of stage 2 into a
+model that writes short stories. Samples from four moments of the run show
+how they get there.
 
 ## The objective
 
-The model outputs a probability for every token in the vocabulary. The loss
+The model outputs a probability for every token in the vocabulary. The *loss*
 for one position is the negative log of the probability it gave to the token
-that actually came next, and the training loss is the mean over all positions:
+that actually came next. The training loss is the mean over all positions:
 
 ```
 loss = -mean(log p(next token | tokens so far))
 ```
 
-This is the cross-entropy, in nats. Two readings make the number concrete:
+This is the cross-entropy, measured in nats because the logarithm is the
+natural one. Two readings make the number concrete:
 
 - `exp(loss)` is the *perplexity*: the model is as uncertain as if it chose
   uniformly among that many tokens. An untrained model has loss about
   `ln(4096) = 8.32`, a choice among all 4,096. At loss 1.5, it is choosing
   among 4.5.
-- The loss can never reach zero on real text, because text is not
-  deterministic. After "Once upon a time, there was a little", several
-  continuations are right. The floor is the entropy of the language itself.
+- The loss can never reach zero on real text, because the next token is not
+  fully determined. After "Once upon a time, there was a little", several
+  continuations are right. The lowest loss any model could reach is called
+  the entropy of the language.
 
 ## The data
 
-`encode_data.py` turns each split into one long array of token ids, with
-`<|endoftext|>` in front of every story:
+The text is TinyStories, short stories in the words of a small child. It
+comes in a training part and a held-out part. `encode_data.py` turns each
+into one long array of token ids, with `<|endoftext|>` in front of every
+story:
 
 ```
 <|endoftext|> Once upon a time ... happy. <|endoftext|> One day, Tom ...
@@ -52,13 +58,14 @@ y:  Once           upon   a      time   ,
 Because attention is causal, the prediction at position `t` depends only on
 `x[0..t]`. One window of 256 tokens is therefore 256 training examples from a
 single forward pass, with contexts of every length from 1 to 256. Windows
-start in the middle of stories and run across story boundaries, which teaches
+start in the middle of stories and run across story boundaries. This teaches
 the model to continue from any point and to start a new story after
 `<|endoftext|>`.
 
 ## One step
 
-The loop in `train.py` is these lines, repeated:
+The loop in `train.py` repeats these lines, shown here without the learning
+rate and the logging:
 
 ```python
 x, y = get_batch(train_tokens, batch_size, seq_len, device)
@@ -69,45 +76,47 @@ clip_grad_norm_(model.parameters(), 1.0)
 optimizer.step()                     # move it
 ```
 
-`loss.backward()` computes the gradient: for each of the 14 million weights,
-how the loss would change if that weight grew a little. PyTorch derives this
-from the forward pass by the chain rule. Automatic differentiation, the tensor
-operations and the AdamW update rule are what this repository takes from
-PyTorch; the rest of the loop is written out.
+The call `loss.backward()` computes the gradient: for each of the 14 million
+weights, how the loss would change if that weight grew a little. PyTorch
+derives this from the forward pass by the chain rule. This repository takes
+automatic differentiation, the tensor operations and the AdamW update rule
+from PyTorch. The rest of the loop is written out.
 
 **AdamW** turns gradients into updates. Plain gradient descent would subtract
-`lr * gradient`. Adam keeps a running average of each weight's gradient and of
-its square, and steps by the first divided by the square root of the second,
-so every weight moves at a similar pace whether its gradients are large or
-tiny. The W is weight decay: each step also shrinks the matrices slightly
-towards zero.
+`lr * gradient`, where `lr` is the learning rate, the size of a step. Adam
+keeps a running average of each weight's gradient and of its square, and
+steps by the first divided by the square root of the second. Every weight
+then moves at a similar pace, whether its gradients are large or tiny. The W
+is weight decay: each step also shrinks the matrices slightly towards zero.
 
-**The learning rate schedule** has two parts. It ramps up over the first 200
-steps, because Adam's running averages start empty and the first gradients of
-a random model point in erratic directions. Then it follows a cosine down to a
-tenth of the peak: large steps early to make progress, small steps late to
-settle.
+**The learning rate schedule** has two parts. The rate ramps up over the
+first 200 steps, because Adam's running averages start empty and the first
+gradients of a random model point in erratic directions. Then it follows a
+cosine curve down to a tenth of its peak. Large steps early make progress,
+and small steps late let the weights settle.
 
-**Gradient clipping** rescales the gradient when its norm exceeds 1, so that a
-single unusual batch cannot throw the weights far.
+**Gradient clipping** scales the gradient down when its norm, its overall
+length as one long vector, exceeds 1. A single unusual batch then cannot
+throw the weights far.
 
 ## Evaluation
 
-The training loss is measured on batches the model is being fitted to. The
-honest number is the loss on held-out stories, which `train.py` computes every
-500 steps on the same 40 validation batches each time, so that successive
-values are comparable.
+The training loss is measured on the text the model is being fitted to. How
+well it does on new text shows in the *validation loss*, the loss on held-out
+stories. `train.py` computes it every 500 steps on the same 40 batches, so
+that successive values are comparable.
 
 If the validation loss stalls or rises while the training loss keeps falling,
-the model is memorizing its training set instead of learning the language. The
-reference run cannot do that: it draws 98M tokens from a pool of 131M, so it
-sees most windows at most once. Exercise 5 makes it happen on purpose.
+the model is memorizing its training set instead of learning the language.
+The reference run, the one described below, has little chance to do that. It
+draws 98M tokens at random places in a pool of 131M, so it sees most of the
+text at most once. Exercise 5 makes it happen on purpose.
 
 ## Speed
 
-How much a model learns in a given time is tokens per second times time, so
-speed is model quality. Two switches matter, and neither changes what is
-computed:
+The faster a training step, the more text a model learns from in a given
+time, so speed is model quality. Two switches matter, and apart from rounding
+neither changes what is computed:
 
 ![Tokens per second of a training step under four configurations](figures/pretraining-speed.svg)
 
@@ -119,28 +128,28 @@ computed:
 | With both (the default) | 100k |
 
 These are the forward pass, backward pass and optimizer step alone, on an M5
-Pro, measured by `scripts/bench_train.py`. A laptop is not a steady
-instrument: three later runs of this benchmark, alone on the machine,
-measured the plain version at 32.5k to 32.6k and the default at 122.5k to
-125.5k, and the factor between them stayed between 3.77 and 3.85
-(`runs/bench/train-mps-repeat-*.json`). The full loop with data loading,
-gradient clipping and logging ran at 76k to 96k tokens per second over the
-reference run, with a median of 84k.
+Pro, measured by `scripts/bench_train.py`. Speeds on a laptop vary. Three
+later runs, alone on the machine, measured the plain version at 32.5k to
+32.6k and the default at 122.5k to 125.5k. The factor between them stayed
+between 3.77 and 3.85 (`runs/bench/train-mps-repeat-*.json`). The full loop
+also loads data, clips gradients and writes the log. Over the reference run
+it ran at 76k to 96k tokens per second, with a median of 84k.
 
-`torch.compile` traces the model and fuses its operations. Run one at a time,
-each small operation (a norm, a rotation, an addition) reads and writes
-whole tensors in memory, and on this GPU that overhead is a large share of a
-step.
+`torch.compile` records which operations the model runs and fuses small ones
+into larger ones. Run one at a time, each small operation (a norm, a
+rotation, an addition) reads and writes whole tensors in memory. On this GPU
+that overhead is a large share of a step.
 
-`autocast` runs the arithmetic in 16-bit floats, bfloat16, while the weights
-and their updates stay in 32 bits. bfloat16 keeps the exponent range of a
-32-bit float and gives up precision, between 2 and 3 significant decimal
-digits instead of 7, which the noise of training covers.
+`autocast` runs the arithmetic in bfloat16, a 16-bit number format, while the
+weights and their updates stay in 32 bits. bfloat16 covers the same range of
+sizes as a 32-bit float with less precision: between 2 and 3 significant
+decimal digits instead of 7. Training is noisy enough that this does not
+show.
 
-Both were checked against the plain version: after 300 steps from the same
-seed, the validation loss is 2.4977 without them and 2.4960 with them
-(`train.py --steps 300 --eval-every 300`, with `--no-compile --no-amp` and
-without; the logs are in `runs/bench/check/`).
+Both were checked against the plain version. After 300 steps from the same
+seed, the validation loss is 2.4977 without them and 2.4960 with them. (The
+command is `train.py --steps 300 --eval-every 300`, with and without
+`--no-compile --no-amp`; the logs are in `runs/bench/check/`.)
 
 ## The reference run
 
@@ -149,7 +158,9 @@ uv run scripts/encode_data.py
 uv run scripts/train.py
 ```
 
-6,000 steps of 16,384 tokens each, 98M tokens in all, took 19.9 minutes.
+The commands use the stories and the tokenizer of [stage 1](01-tokenizer.md).
+The run took 19.9 minutes for 6,000 steps of 16,384 tokens each, 98M
+(million) tokens in all.
 
 ![Training and validation loss of the reference run, with the learning rate below](figures/pretraining-loss.svg)
 
@@ -165,9 +176,9 @@ uv run scripts/train.py
 | 6,000 | 98M | 19.9 | 1.465 | 4.3 |
 
 The first 90 seconds take the loss from 8.4 to 2.2. The other 18 minutes take
-it from 2.2 to 1.47, and that second, slower part is where the stories start
-to make sense. The sample printed at four of the evaluations, each continuing
-"Once upon a time":
+it from 2.2 to 1.47, and in that slower part the stories start to make sense.
+These samples were printed at four of the evaluations, each continuing "Once
+upon a time":
 
 - **Step 0.** `Samonest pow comb stepped green gi touch wouldn wouldn` Tokens
   drawn almost uniformly.
@@ -186,8 +197,8 @@ to make sense. The sample printed at four of the evaluations, each continuing
   apron to help her mom in the garden. One sunny day, Lucy met a friendly ant.`
 
 After the run, `uv run scripts/sample.py` writes whole stories. Your own run
-will write different ones; these, the second of three, and the first below,
-are saved in `runs/samples/`.
+will write different ones. The two here are saved in `runs/samples/`. This
+one is the second of three that the script wrote:
 
 > Once upon a time, there was a little bird named Tim. Tim loved to sing and
 > play all day. One day, Tim noticed that his tree was not strong. It was
@@ -200,8 +211,10 @@ are saved in `runs/samples/`.
 > tree became strong again, and every day, Tim sang a beautiful song. Everyone
 > was happy, and Tim was happy too.
 
-And with a prompt from outside the usual openings,
-`--prompt "The tiny robot was sad because" --temperature 0.5`:
+This one, the first of its file, continues a prompt from outside the usual
+openings, `--prompt "The tiny robot was sad because" --temperature 0.5`. (A
+lower temperature makes the model keep closer to its likeliest tokens; stage
+4 explains it.)
 
 > The tiny robot was sad because he had never been so far away. He looked
 > everywhere, but he couldn't find anywhere. He was so sad and he started to
@@ -213,24 +226,25 @@ And with a prompt from outside the usual openings,
 > The robot was so happy! He started to walk around the house, looking all
 > around. He asked the little girl if she wanted to come with him. […]
 
-The model has the grammar, the dialogue conventions and the shape of a story:
-a character, a problem, help from a friend, a happy end. It keeps a name and a
-goal across paragraphs. What it lacks shows in single sentences: a tree that
-"could not spread like the other birds", a robot that "couldn't find
-anywhere", and a girl who offers it help to find its robot. Twenty minutes
-buy fluency, and sense takes longer.
+The model has the grammar, the way dialogue is written and the shape of a
+story: a character, a problem, help from a friend, a happy end. It keeps a
+name and a goal across paragraphs. What it lacks shows in single sentences. A
+tree "could not spread like the other birds", a robot "couldn't find
+anywhere", and a girl offers the robot help to find its robot. After 20
+minutes the stories are fluent, but they do not always make sense.
 
 The training loss over the last 200 steps is 1.45 and the validation loss is
-1.47. The two are level, so the model is not memorizing, and the curve is
-still falling: more steps, more data or a larger model would each lower it
-further.
+1.47. The two are level, so the model is not memorizing. The curve is still
+falling, so more steps would lower it further. A larger model would too: the
+one with three times the parameters in [2a](02a-moe.md) reaches 1.39 in the
+same steps.
 
 ## Checkpoints
 
-Every evaluation writes `out/base/ckpt.pt`: the configuration, the weights,
-the optimizer state and the step. `--resume` continues from it. The file is
-three times the size of the weights (170 MB for 57 MB of weights), because
-Adam's two running averages are as large as the model.
+Every evaluation writes a checkpoint, `out/base/ckpt.pt`: the configuration,
+the weights, the optimizer state and the step. `--resume` continues from it.
+The file is three times the size of the weights (170 MB for 57 MB of
+weights), because Adam's two running averages are each as large as the model.
 
 `train.py` refuses to start over an existing checkpoint. Pass `--out` to keep
 several runs side by side.
@@ -256,34 +270,35 @@ several runs side by side.
 6. Fetch the whole corpus with `download_data.py --train-mb 0`, encode it, and
    train for 30,000 steps overnight.
 7. Write AdamW yourself as a function of the weights, their gradients and two
-   running averages, in about 15 lines, and check that 100 steps of it match
+   running averages, in about 15 lines. Check that 100 steps of it match
    `torch.optim.AdamW`.
 
 ## In practice
 
 The loop is the same at any scale. What changes around it:
 
-- **Data.** Trillions of tokens of filtered and deduplicated web text, code and
-  books, streamed from shards rather than held in one file.
+- **Data.** Trillions of tokens of web text, code and books, filtered and
+  with duplicates removed. They are read as a stream from many files rather
+  than held in one.
 - **Parallelism.** The batch is split across many GPUs, the gradients are
   averaged, and the model itself may be split when it does not fit on one.
-- **Precision and kernels.** bfloat16 autocast, compiled models and fused
-  attention kernels are the common default, for the reasons measured above.
-  Some of the largest runs go further, to 8-bit floats for most of the
-  matrix multiplications (DeepSeek-V3).
-- **Budget.** Hyperparameters are tuned on small models and transferred,
-  because the full run happens once.
+- **Precision and kernels.** bfloat16 autocast, compiled models and attention
+  computed by one GPU routine (a fused kernel) are the common default, for
+  the reasons measured above. Some of the largest runs go further, to 8-bit
+  floats for most of the matrix multiplications (DeepSeek-V3).
+- **Budget.** Settings such as the learning rate are tuned on small models
+  and carried over, because the full run happens once.
 
 Large pretraining runs typically use a custom loop like this one. Hugging Face
 `Trainer` and `accelerate` wrap the same steps, mostly for fine-tuning.
 
-The side topic [3a](03a-distillation.md) runs this loop with a second model
-as a teacher: the student learns from the teacher's predictions and not only
-from the text. [3b](03b-data.md) prepares text from a crawl of the web and
-trains this model on it, to measure what cleaning is worth.
-[3c](03c-scaling.md) trains this model at eight sizes and four compute
-budgets, to find the size a budget should buy, and answers exercise 4 with
-a law.
+Three side topics continue from here. [3a](03a-distillation.md) runs this
+loop with a second model as a teacher, so that the student learns from the
+teacher's predictions as well as from the text. [3b](03b-data.md) prepares
+text from a crawl of the web and trains this model on it, to measure what
+cleaning is worth. [3c](03c-scaling.md) trains this model at eight sizes and
+four compute budgets. It finds the size a budget should buy, and answers
+exercise 4 with a formula.
 
 ## References
 
