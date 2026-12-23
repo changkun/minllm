@@ -6,18 +6,19 @@ Tests: [`tests/test_speculative.py`](../tests/test_speculative.py) ·
 Results: [`runs/bench/`](../runs/bench/)
 
 This is a side topic of [stage 4](04-inference.md), not a step of the
-pipeline. Stage 4 made generation cheap per token with a KV cache, and fast
-for many texts at once by batching them. One text at a time stayed slow:
-stage 4 measured that on the GPU the cache gains nothing for a single
-sequence, because a pass over one new token is spent on launching the
-model's many small operations and on reading its weights, not on
-arithmetic. A pass over five new tokens costs about the same.
+pipeline. Stage 4 stored earlier work in a KV cache, the keys and values of
+the tokens already read, and it was fast for many texts at once. For one text
+at a time on the GPU, the cache gained nothing. A pass of the model over one
+new token spends its time on launching many small operations and on reading
+the weights, and hardly any on arithmetic. A pass over five new tokens costs
+about the same.
 
-Speculative decoding uses that. A cheap draft guesses the next few tokens.
-The model checks all of them in one pass, keeps the ones it agrees with, and
-adds one of its own. When the draft is often right, a pass yields several
-tokens. And what comes out is exactly what the model alone would have
-written: the draft decides only how fast.
+Speculative decoding uses that. A cheap draft guesses the next few tokens. The
+model checks all of them in one pass, keeps the ones it agrees with, and adds
+one of its own. When the draft is often right, a pass yields several tokens.
+The draft decides only how fast the text is written, and the text is the one
+that the model alone would write. On a GPU in 16-bit floats, rounding can
+still change a reply, which is measured below.
 
 ## Draft, check, keep
 
@@ -26,147 +27,153 @@ written: the draft decides only how fast.
 One round, with a draft length of k:
 
 1. The draft proposes k tokens, d1 to dk, one after another.
-2. The model reads the text and all k draft tokens in one pass. Its causal
-   attention gives it, at every position, the distribution it would have had
-   there anyway: after the text, after d1, after d1 d2, and so on, k + 1
-   distributions in all.
+2. The model reads the text and all k draft tokens in one pass. A token never
+   sees the ones after it. So at every position the model gives the
+   distribution it would have given there anyway: after the text, after d1,
+   after d1 d2, and so on. That is k + 1 distributions in all.
 3. It goes through the draft in order. Where it would have picked the same
    token, the token is kept. At the first one it would not have picked, the
-   draft stops counting, and the model's own token goes there instead. If
-   every draft token is kept, the last distribution gives one more token for
-   free.
+   rest of the draft is thrown away, and the model's own token goes there
+   instead. If every draft token is kept, the last distribution gives one more
+   token for free.
 
 So a round costs one pass of the model and k steps of the draft, and yields
-between 1 and k + 1 tokens. Both models keep a KV cache of everything kept;
-the rejected tokens are dropped from it (`KVCache.crop`) and overwritten by
-the next round.
+between 1 and k + 1 tokens. Both models keep a KV cache of everything kept.
+The rejected tokens are cut off from it (`KVCache.crop`), and the next round
+writes over them.
 
-When decoding greedily, "would have picked" means: is it the likeliest token.
-The output is then the model's greedy output, token for token, whatever the
-draft is. `test_greedy_speculation_writes_what_the_model_writes` checks this
-for both drafts and several k, in 32-bit floats on the CPU; on a GPU in
-16-bit floats the arithmetic itself gets in the way, as the measurements
-below show.
+Greedy decoding always takes the likeliest token, so there "would have picked"
+means: is it the likeliest. The output is then the model's greedy output,
+token for token, whatever the draft is.
+`test_greedy_speculation_writes_what_the_model_writes` checks this for both
+kinds of draft and several k, in 32-bit floats on the CPU.
 
 ## Sampling without changing the distribution
 
-Sampling is harder. The model would not have picked a fixed token; it would
-have drawn one. Leviathan et al. (2022) and Chen et al. (2023) found the rule
-that keeps the result distributed exactly as the model's own samples. Draft
-token d, drawn by the draft with probability q(d), is kept with probability
+Sampling is harder, because the model draws its token by chance. Leviathan et
+al. (2022) and Chen et al. (2023) found the rule that keeps the result
+distributed exactly as the model's own samples. The draft draws a token d with
+probability q(d). It is kept with probability
 
     min(1, p(d) / q(d))
 
-where p is the model's distribution at that position. A token the model
-likes at least as much as the draft does is always kept. One it likes less
-is kept as often as the model would have picked it. And when one is
+where p is the model's distribution at that position. A token to which the
+model gives at least as much probability as the draft is always kept. If the
+model gives it half as much, it is kept half of the time. When one is
 rejected, the replacement is drawn from
 
     max(0, p - q), normalized
 
-the probability that the draft took away from tokens the model wanted.
-Summed over both ways a token can come out, kept from the draft or drawn as
-the replacement, every token has exactly its probability under p. `accept`
-is these lines; `test_sampling_keeps_the_models_distribution` samples
-40,000 rounds and checks the first token against p.
+This is how much more probability the model gives a token than the draft does,
+scaled so that all of it adds up to 1. A token can come out in two ways, kept
+from the draft or drawn as the replacement. Over both ways together, every
+token has exactly its probability under p. `accept` is these lines.
+`test_sampling_keeps_the_models_distribution` samples 40,000 rounds and checks
+the first token against p.
 
 ## Two drafts
 
-**A smaller model** with the same tokenizer. Qwen2.5 comes in sizes that
-share one vocabulary, so the 0.5B model of stage 5 can draft for the 1.5B
-model of [7b](07b-judge.md) and for Qwen2.5-7B-Instruct, which loads into
-the same model code. The draft has to be much cheaper than the model to
-pay: k of its passes go into every round.
+**A smaller model** with the same tokenizer. Qwen2.5 comes in several sizes
+that share one vocabulary. So the 0.5B model of stage 5 can draft for the 1.5B
+model of [7b](07b-judge.md), and for Qwen2.5-7B-Instruct, which loads into the
+same model code. The draft has to be much cheaper than the model, because k of
+its passes go into every round.
 
 **No model at all.** A reply often repeats its prompt: a solution copies the
-numbers and names of its problem, an edit copies most of a file. Prompt
-lookup (Saxena, 2023) finds the last earlier place where the text's final
-few tokens occur and proposes what followed them there. It costs nothing
-but the search, and proposes nothing when the text does not repeat. Its
-proposal is certain, a q that puts all its probability on one token, and
+numbers and names of its problem, an edit copies most of a file. Prompt lookup
+(Saxena, 2023) takes the last few tokens of the text, at most three, and finds
+the last earlier place where they occur. It proposes what followed them there.
+It costs nothing but the search, and proposes nothing when the text does not
+repeat. Such a proposal is a q that puts all its probability on one token, and
 the same rule applies.
 
 ## When it pays on a laptop
 
-Each pair was measured one reply at a time on this laptop's GPU, in 16-bit
-floats: the 1.5B model on ten of GSM8K's test problems with up to 256 new
-tokens, the 7B model on five, and the story models of
-[3a](03a-distillation.md), the 42M model drafted by the 14M one, on ten
-story openings with up to 200 tokens. Every case ran three times, each in a
-fresh process, and the fastest is kept.
+Each pair of a model and a draft was measured one reply at a time on this
+laptop's GPU, in 16-bit floats. The 1.5B model wrote replies to ten of GSM8K's
+school mathematics problems, with up to 256 new tokens, and the 7B model to
+five. The story models of [3a](03a-distillation.md), the 42M model drafted by
+the 14M one, continued ten story openings with up to 200 tokens. Every case
+ran three times, each in a fresh process, and the fastest is kept.
 
 ![Tokens per second with a draft against the model alone, by draft length, for four pairs of a model and its draft](figures/speculative-speed.svg)
 
 **It pays where the model's pass is slow.** Qwen2.5-7B alone writes 16.9
 tokens a second, a pass every 59 milliseconds. Drafted by the 0.5B model, it
-writes 38.2 at k = 6, 2.26 times as fast: 69% of the drafted tokens are
-kept, and a pass of the model yields 5.07 tokens. The 1.5B model as the
-draft is kept more often, 76%, and pays less, 1.76 times, because its own
-passes cost more. The 1.5B model alone writes 51.4 tokens a second, and the
-0.5B draft, kept 80% of the time at k = 4, makes it only 1.18 times as fast.
-The story models are slower with a draft at every k: 0.76 of the model's
-speed at k = 1, and 0.38 at k = 4.
+writes 38.2 at k = 6, 2.26 times as fast. There 69% of the drafted tokens are
+kept, and a pass of the model yields 5.07 tokens. The 1.5B model as the draft
+is kept more often, 76%, but gains less, 1.76 times, because its own passes
+cost more.
+
+The 1.5B model alone writes 51.4 tokens a second. Its 0.5B draft is kept 80%
+of the time at k = 4, and makes it only 1.18 times as fast. The story models
+are slower with a draft at every k: 0.76 of the model's speed at k = 1, and
+0.38 at k = 4.
 
 ![The tokens a round of four drafted tokens yields, and what it costs, both in tokens of the model alone](figures/speculative-cost.svg)
 
-**A round has to cost less than it yields.** Counted in tokens of the model
-alone, a round of four drafted tokens costs 1.87 for the 7B model drafted by
-the 0.5B one, a fifteenth of its size, and 2.47 drafted by the 1.5B model.
-It costs 3.53 for the 1.5B model drafted by the 0.5B one, a third of its
-size. And it costs 9.19 for the story models, where a pass takes about 2
-milliseconds, and every token the draft proposes or the model checks is a
-step in Python that waits for the GPU's answer. At that size the steps
-around the passes cost more than the passes save. A smaller draft
-pays only where it is much cheaper than the model.
+**A round has to cost less than it yields.** The figure counts the cost in
+tokens that the model alone would write in the same time. For the 7B model, a
+round of four drafted tokens costs 1.87 with the 0.5B draft, a fifteenth of
+its size, and 2.47 with the 1.5B draft. For the 1.5B model with the 0.5B
+draft, a third of its size, it costs 3.53. A smaller draft pays only where it
+is much cheaper than the model.
 
-**Prompt lookup costs almost nothing.** With no model to run, a round of
-four costs 1.05 tokens of the 7B model and 1.11 of the 1.5B model. It is
-kept less often, 20% and 23% of its tokens, and yields 1.5 and 1.6 tokens
-a pass on GSM8K, where a solution copies the numbers of its problem. That is
-enough for 1.44 and 1.47 times the speed, the most for the 1.5B model. The
-stories do not repeat their opening: lookup keeps 9% there, yields 1.17
-tokens a pass, and runs at 0.81 of the model's speed.
+For the story models a round costs 9.19. A pass takes only about 2
+milliseconds there. Every token that is proposed or checked is also a step in
+Python that waits for the GPU's answer, and these steps cost more than the
+passes save.
 
-**Sampling keeps fewer, for the 1.5B model clearly.** At temperature 1 and
-k = 4 the 0.5B draft is kept 70% of the time for the 1.5B model, against 80%
-greedy, and 73% for the 7B model, against 74%. The 7B model still samples
-2.08 times as fast.
+**Prompt lookup costs almost nothing.** With no model to run, a round of four
+costs 1.05 tokens of the 7B model and 1.11 of the 1.5B model. Its tokens are
+kept less often, 20% and 23%, and on GSM8K a pass yields 1.5 and 1.6 tokens.
+That is enough for 1.44 and 1.47 times the speed, and for the 1.5B model it is
+the fastest draft. The stories do not repeat their opening. There lookup keeps
+9%, yields 1.17 tokens a pass, and runs at 0.81 of the model's speed.
+
+**Sampling keeps fewer, for the 1.5B model clearly.** At temperature 1 and k =
+4, the 1.5B model keeps 70% of the 0.5B draft's tokens, against 80% with
+greedy decoding. The 7B model keeps 73% against 74%, and still samples 2.08
+times as fast as without a draft.
 
 ## The model's own tokens, and the GPU's
 
-Greedy, the replies with a draft should be the model's own, token for
-token. In 16-bit floats on the GPU they are not all: 0 to 2 of the 7B
-model's 5 replies are, depending on the case, 1 to 6 of the 1.5B model's 10,
-and 5 to 9 of the story model's 10. Where they part, they part at nearly the
-same token whatever the draft: at k = 4 the 7B model's five replies part at
-tokens 19, 145, 146, 83 and 34 with the 0.5B draft and with the 1.5B draft,
-and at 24, 145, 146, 83 and 34 with prompt lookup. So it is not the draft
-that is to blame but the check. A pass over several tokens need not add up
-its 16-bit numbers in the order a pass over one token does, the results
-differ in their last bits, and at a near tie between two tokens that can
-tip the choice; from there the replies go their own ways.
+With greedy decoding, the replies with a draft should be the model's own,
+token for token. In 16-bit floats on the GPU not all of them are. Depending on
+the case, it is 0 to 2 of the 7B model's 5 replies, 1 to 6 of the 1.5B model's
+10, and 5 to 9 of the story model's 10.
 
-In 32-bit floats on the same GPU, every reply is the model's own: all 10 of
-the 1.5B model's with either draft at k = 4, and all 10 of the story
-model's in each of the five cases rerun, at k = 1, 4 and 8. So are the
-story model's in 16-bit floats on the CPU. It is what
-[9c](09c-reasoning.md) found for batches: a greedy reply is reproducible
-only in the same arithmetic, and on a GPU the shape of the work is part of
-the arithmetic. The draft decides only the speed.
+Whatever the draft is, the replies part from the model's own at nearly the
+same tokens. At k = 4 the 7B model's five replies part at tokens 19, 145, 146,
+83 and 34 with the 0.5B draft, and at the same ones with the 1.5B draft. With
+prompt lookup it is 24, 145, 146, 83 and 34. So the cause is in the check. A
+pass over several tokens may add up its 16-bit numbers in another order than a
+pass over one token, and the results then differ in their last bits. Where two
+tokens are almost equally likely, that can change the choice, and from there
+the replies go their own ways.
+
+In 32-bit floats on the same GPU, every reply is the model's own. For the 1.5B
+model this holds for all 10 replies, with either draft, at k = 4. For the
+story model it holds for all 10 in each of the five cases rerun, with drafts
+of 1, 4 and 8 tokens. The story model's replies in 16-bit floats on the CPU
+are its own as well. [9c](09c-reasoning.md) found the same for batches. A
+greedy reply comes out the same only if the arithmetic is the same, and on a
+GPU that depends on how many tokens are computed together.
 
 ## Run it
 
 The story models are those of [3a](03a-distillation.md): `out/wide` is its
 teacher, which [2a](02a-moe.md) trains as well, and `out/base` is stage 3's
-model. The 0.5B model is stage 5's, and the 1.5B model is
-[7b](07b-judge.md)'s, downloaded by the first command.
+model. The 0.5B model is stage 5's. The first two commands download the 1.5B
+model of [7b](07b-judge.md) and the 7B model.
 
 ```sh
 uv run python -c "from minllm import pretrained; pretrained.download('data/qwen2.5-1.5b-instruct', 'Qwen/Qwen2.5-1.5B-Instruct')"   # 3 GB
+uv run python -c "from minllm import pretrained; pretrained.download('data/qwen2.5-7b-instruct', 'Qwen/Qwen2.5-7B-Instruct', shards=True)"   # 15 GB
 uv run scripts/bench_speculative.py --target out/wide --draft out/base --max-new-tokens 200   # the story models of 3a
 uv run scripts/bench_speculative.py --target data/qwen2.5-1.5b-instruct --draft qwen          # the 1.5B model, drafted by the 0.5B one
-uv run scripts/bench_speculative.py --target data/qwen2.5-7b-instruct --draft qwen --n 5 --ks 2,4,6
-uv run scripts/bench_speculative.py --target data/qwen2.5-7b-instruct --draft data/qwen2.5-1.5b-instruct --n 5 --ks 2,4,6 \
+MINLLM_MEMORY_FRACTION=0.7 uv run scripts/bench_speculative.py --target data/qwen2.5-7b-instruct --draft qwen --n 5 --ks 2,4,6
+MINLLM_MEMORY_FRACTION=0.7 uv run scripts/bench_speculative.py --target data/qwen2.5-7b-instruct --draft data/qwen2.5-1.5b-instruct --n 5 --ks 2,4,6 \
     --out runs/bench/speculative-qwen2.5-7b-instruct-draft-1.5b-mps.json
 uv run scripts/bench_speculative.py --target out/wide --draft out/base --max-new-tokens 200 --ks 1,4,8 --dtype float32 --repeats 1 \
     --out runs/bench/speculative-wide-mps-float32.json                                     # the same replies in 32-bit floats
@@ -177,22 +184,19 @@ uv run scripts/bench_speculative.py --target data/qwen2.5-1.5b-instruct --draft 
 uv run scripts/analyze_speculative.py                                                     # speeds, costs of a round, and the replies compared
 ```
 
-The runs of the 7B model here raised the cap on the GPU's share of memory
-with `MINLLM_MEMORY_FRACTION=0.7` before the commands that load it.
+`MINLLM_MEMORY_FRACTION=0.7` raises the share of memory that the GPU may use,
+which the 7B model needs.
 
-Qwen2.5-7B-Instruct is downloaded with `uv run python -c "from minllm
-import pretrained; pretrained.download('data/qwen2.5-7b-instruct',
-'Qwen/Qwen2.5-7B-Instruct', shards=True)"`, 15 GB in four files. The
-loader builds the model without memory first and gives it the published
-tensors directly, so that it is never held in 32-bit floats, which would
-take 30 GB.
+The 7B model comes in four files. In 32-bit floats it would take 30 GB, so it
+is never held in them. The loader first builds the model without memory, and
+then gives it the published numbers directly.
 
 ## Exercises
 
 1. Measure how many draft tokens are kept at temperature 0, 0.7 and 1.
    Why does sampling keep fewer?
-2. Make the draft length adaptive: lengthen it after a round in which every
-   token was kept, shorten it after one in which the first was rejected.
+2. Make the draft length adaptive. Lengthen it after a round in which every
+   token was kept, and shorten it after one in which the first was rejected.
 3. Prompt lookup proposes nothing when the text does not repeat. Use it
    where it finds a match and the 0.5B draft elsewhere.
 4. Batch speculative decoding: several sequences, each with its own number
@@ -202,22 +206,23 @@ take 30 GB.
 
 ## In practice
 
-- **Serving stacks have it built in.** vLLM, SGLang, TensorRT-LLM and
-  llama.cpp run speculative decoding with a draft model, prompt lookup, or
-  heads trained for it.
-- **Drafts built into the model.** Medusa (Cai et al., 2024) adds a few
-  output heads that each predict a token further ahead, and EAGLE (Li et al.,
-  2024) a small layer that drafts from the model's own last hidden state. No
-  second model needs to be loaded, and the draft knows what the model knows.
-- **Batches change the trade.** A server that batches many requests is no
-  longer limited by the cost of one pass for one sequence, and the draft's
-  passes are no longer nearly free. Speculation helps most where batches
-  are small: on a laptop, and for the first requests of a quiet server.
-- **The output is the model's.** Because the rule keeps the model's
-  distribution, speculation needs no new evaluation: only the speed changes.
-  On a GPU in 16-bit floats, a reply with a draft differs from the model's
-  own as a reply batched differently does: in the last bits, and at near
-  ties.
+- **Servers have it built in.** vLLM, SGLang, TensorRT-LLM and llama.cpp run
+  speculative decoding with a draft model, prompt lookup, or extra output
+  layers trained for it.
+- **Drafts built into the model.** Medusa (Cai et al., 2024) adds a few output
+  layers, and each predicts a token further ahead. EAGLE (Li et al., 2024)
+  adds a small layer that drafts from the model's own last hidden state, the
+  numbers from which it computes its scores. No second model needs to be
+  loaded, and the draft can use what the model has worked out.
+- **It helps less in large batches.** A server that batches many requests
+  keeps the GPU busy with arithmetic. Then checking more tokens costs more,
+  and the draft's passes are no longer nearly free. Speculative decoding helps
+  most where batches are small: on a laptop, and on a server with few
+  requests.
+- **The output is the model's.** The rule keeps the model's distribution, so
+  the quality of the replies does not have to be measured again. On a GPU in
+  16-bit floats, a draft changes a reply in the same way as another batch
+  does: in the last bits, and where two tokens are almost equally likely.
 
 ## References
 

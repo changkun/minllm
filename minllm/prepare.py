@@ -71,7 +71,7 @@ def verdict(lines):
 
       too short       fewer than 50 words
       not English     under 2 of the 8 commonest function words, or more
-                      than a tenth of its letters outside the Latin alphabet
+                      than a tenth of its letters outside plain ASCII (é counts)
       not words       under 80% of the words contain a letter, or a mean
                       word length outside 3 to 10 characters
       symbols         more than one # or ... per ten words
