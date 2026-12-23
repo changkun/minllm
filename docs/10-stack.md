@@ -6,32 +6,38 @@ Scripts: [`scripts/export.py`](../scripts/export.py),
 [`scripts/serve.py`](../scripts/serve.py)
 
 The nine stages before this one wrote everything by hand, to see how it
-works. Nobody builds products that way. This stage connects the two worlds:
-it writes the models of this repository in the format everyone else's tools
-read, runs them in those tools, and maps each stage to the library that
-practitioners use for it.
+works. In practice people use shared libraries for it. This stage writes the
+models of this repository in the file format that those libraries read. One
+of them then loads our story model and writes the same story as our own code,
+four times as fast. The stage also puts a model behind a web address that
+other programs can call. A table at the end names, for each stage, the tools
+used in practice.
 
 ## Export
 
-Stage 5 took a published model apart into three files. Export is the same
-step backwards. `scripts/export.py` writes a directory with:
+Stage 5 read the files of a published model. Export writes such files. The
+names in them are those of Hugging Face's `transformers`, the library that
+most other tools follow. `scripts/export.py` writes a directory with:
 
-- **`model.safetensors`**, the weights under the reference names. LoRA
-  adapters are merged into their matrices first, so the result is an ordinary
-  model.
-- **`config.json`**, the shape of the model in the reference vocabulary. The
-  architecture of stage 2 has a name there. Without biases it is a
-  `LlamaForCausalLM`, and with biases on the query, key and value projections
-  it is a `Qwen2ForCausalLM`. The model trained from scratch in stage 3 is, to
-  every other tool, a very small Llama. (With experts in place of the MLP it
-  is a `MixtralForCausalLM`: see [2a](02a-moe.md).)
+- **`model.safetensors`**, the weights, in a file format that holds only
+  named arrays. LoRA adapters, the small added matrices of stage 6, are first
+  added into the weights they belong to. The result is an ordinary model.
+- **`config.json`**, the shape of the model: its sizes and the name of its
+  architecture. The architecture of stage 2 is called `LlamaForCausalLM`
+  there. With biases on the query, key and value projections it is
+  `Qwen2ForCausalLM`. So for other tools, the model trained in stage 3 is a
+  very small Llama. (With experts in place of the MLP it is a
+  `MixtralForCausalLM`: see [2a](02a-moe.md).)
 - **`tokenizer.json`**, the tokenizer of stage 1 in the format of the Hugging
-  Face `tokenizers` library: the same merges, the same split pattern, the
-  bytes spelled in GPT-2's alphabet. And `tokenizer_config.json`, which
-  carries the chat format as a template.
+  Face `tokenizers` library. It holds the same merges and the same split
+  pattern. The file `tokenizer_config.json` beside it holds the chat format
+  as a template.
 
 For a fine-tuned Qwen, the tokenizer and configuration are copied unchanged
 from the download, and only the weights are new.
+
+The commands below need `out/sft-words` and `out/sft-gsm8k-lora` from
+[stage 6](06-finetuning.md):
 
 ```sh
 uv run scripts/export.py --model out/sft-words
@@ -45,13 +51,14 @@ logits: largest difference 1.18e-05 over 102,400 values
 generation: identical for 24 tokens: 'Once upon a time, there was a little kitten named Fluffy. […]'
 ```
 
-The check loads the exported directory with Hugging Face transformers and
-compares it against this repository's own code. As in stage 5, transformers
-is installed for that one command and is not a dependency.
+The check loads the exported directory with `transformers` and compares it
+with this repository's own code. The logits, the model's raw scores for the
+next token, differ by rounding only. As in stage 5, `transformers` is
+installed for that one command and is not a dependency.
 
-A fine-tuned 0.5B model exports the same way. Its adapters are merged into
-the weights, so 35 MB of LoRA become a complete model of 2.0 GB in 32-bit
-floats:
+A fine-tuned 0.5B model exports the same way. 35 MB of LoRA adapters are
+added into the weights, and the result is a complete model of 2.0 GB in
+32-bit floats:
 
 ```sh
 uv run scripts/export.py --model out/sft-gsm8k-lora
@@ -67,7 +74,8 @@ generation: identical for 24 tokens: 'The kitten curled up on the windowsill, it
 
 ## Running it elsewhere
 
-**MLX**, Apple's array framework, runs the exported directory as it is:
+**MLX**, Apple's library for computing on its own chips, runs the exported
+directory as it is:
 
 ```sh
 uv run --with mlx-lm python -m mlx_lm generate --model out/export/sft-words \
@@ -80,30 +88,33 @@ happy kitten. She loved to play in the garden with her friends. […]
 Generation: 100 tokens, 1853.896 tokens-per-sec
 ```
 
-The same story, token for token, as this repository's sampler writes at
-temperature 0. It arrives faster: 1,854 tokens per second for a single
-sequence, with mlx-lm 0.32 writing its default of 100 tokens, against 460 in
-stage 4. mlx_lm sends each decode step to the GPU before it has read back
-the token of the step before, so the GPU does not wait on Python; how much
-of the difference that accounts for was not measured here. The check outputs
-of this section and MLX's are saved in `runs/export/`.
+This is the same story, token for token, as this repository writes at
+temperature 0. It arrives faster: 1,854 tokens per second for one sequence,
+against 461 in stage 4. (This is mlx-lm 0.32, writing its default of 100
+tokens.) One reason is that mlx-lm sends each step to the GPU before it has
+read back the last token, so the GPU does not wait for Python. How much of
+the difference this explains was not measured. The outputs of the checks and
+of MLX are saved in `runs/export/`.
 
-**vLLM** serves the same directory with `vllm serve out/export/sft-words` on a
-Linux machine with an NVIDIA GPU. On macOS, vLLM itself runs only on the
-CPU, in an experimental build from source, so this was not tried here. For
-Apple's GPU there is a separate plugin, vllm-metal, which runs vLLM on top
-of MLX. It was not tried either. **llama.cpp** needs one more conversion,
-from this format to its own GGUF file, with the `convert_hf_to_gguf.py`
-script of its repository. That was not tried here either.
+Two other programs can use the export. Neither was tried here:
 
-Models that run locally are usually stored in 4 to 8 bits per weight. The
+- **vLLM** is a server for many requests at once. On a Linux machine with an
+  NVIDIA GPU, `vllm serve out/export/sft-words` serves the directory. On
+  macOS, vLLM itself runs only on the CPU, in an experimental build from
+  source. A separate plugin, vllm-metal, uses Apple's GPU through MLX.
+- **llama.cpp** runs models on ordinary computers. It needs one more
+  conversion, to its own GGUF file, with the `convert_hf_to_gguf.py` script
+  of its repository.
+
+Models that run on a laptop are often stored in 4 to 8 bits per weight. The
 side topic [10a](10a-quantization.md) writes such a file and runs it in MLX.
 
 ## Serving
 
-A model becomes useful to other programs behind an HTTP API, and the one
-everyone speaks is OpenAI's chat completions. `scripts/serve.py` implements
-it in 130 lines on the standard library's HTTP server:
+Other programs can use a model through an HTTP API: they send a request to a
+web address and get the reply back. Many of them speak the same one, OpenAI's
+chat completions. `scripts/serve.py` implements it in 130 lines, with the
+HTTP server of Python's standard library:
 
 ```sh
 uv run scripts/serve.py --model out/sft-words
@@ -118,18 +129,26 @@ data: {"object": "chat.completion.chunk", "choices": [{"index": 0, "delta": {"co
 data: [DONE]
 ```
 
-Any client library for the OpenAI API can be pointed at it.
+Each `data` line carries the next piece of the reply. Any client library for
+the OpenAI API can be used with this server.
 
-Requests that arrive together are answered together, since stage 4 measured
-that a second sequence in the batch is almost free. They join a running
-batch between two decode steps and leave it when they end: continuous
-batching, which the side topic [4c](04c-continuous-batching.md) builds and
-measures. A production server such as vLLM adds more around the same loop.
-It allocates the KV cache in blocks, so that no memory is reserved for text
-that is never written (paged attention), and reuses the cache of a prompt
-prefix that several requests share.
+Requests that arrive together are answered in one batch, because stage 4
+measured that a second sequence in the batch is almost free. A request joins
+the running batch between two steps and leaves it when its reply ends. This
+is continuous batching, which the side topic
+[4c](04c-continuous-batching.md) builds and measures.
+
+A production server such as vLLM adds more around the same loop. It stores
+the KV cache, the saved keys and values of earlier tokens, in small blocks.
+So it reserves no memory for text that is never written. This is called paged
+attention. If several requests begin with the same prompt text, they share
+that part of the cache.
 
 ## The map
+
+Each row is a stage or a side topic, with the files used here and the tools
+used for it in practice. A kernel in the right column is a routine written
+for the GPU:
 
 | Stage | Here | In practice |
 |---|---|---|
@@ -162,24 +181,24 @@ prefix that several requests share.
 | 10 Serving | `scripts/serve.py` | vLLM, an OpenAI-compatible endpoint |
 | 10a Quantization | `quantize.py` | llama.cpp's GGUF files, `mlx_lm.convert -q`, bitsandbytes; GPTQ and AWQ for smarter rounding |
 
-The libraries add scale, coverage and years of fixed bugs. They do not add
-ideas: every row computes what its left column computes.
+The libraries add speed, more models and years of fixed bugs. In most rows,
+the computation at the center is the one written here.
 
-One difference of scale is worth knowing before reading an RL framework. In
-this repository, sampling and training happen in the same process on the same
-weights. At scale they are separate systems. An inference engine such as vLLM
-produces the rollouts, a trainer consumes them, and most of the engineering
-is in moving weights and samples between the two.
+Reinforcement learning is organized differently for large models. In this
+repository, sampling and training happen in the same process on the same
+weights. In a framework such as verl they are separate systems. An inference
+engine such as vLLM samples the replies, and a trainer updates the model.
+Weights and samples have to move between the two at every step.
 
 ## Exercises
 
 1. Export the model of stage 3 (`--model out/base`) and generate a story with
-   `mlx_lm`. It has no chat training: what prompt do you have to give it?
-2. Point an OpenAI client library at `scripts/serve.py` and hold a conversation
-   with Qwen through it.
-3. Send 32 requests to the server at once, started with `--slots 16` and
-   with `--slots 1`. How long does the last request wait for its first
-   token in each case?
+   `mlx_lm`. It has no chat training. What prompt do you have to give it?
+2. Use an OpenAI client library with `scripts/serve.py` and hold a
+   conversation with Qwen through it.
+3. Start the server with `--slots 16`, the number of requests it answers at
+   once, and send it 32 requests together. Do the same with `--slots 1`. How
+   long does the last request wait for its first token in each case?
 4. Change one line of `config_json` so that the export is wrong in a way that
    still loads: `rope_theta`, or `rms_norm_eps`. Which line of
    `check_export.py` catches it?

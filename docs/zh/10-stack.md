@@ -2,17 +2,19 @@
 
 代码：[`minllm/export.py`](../../minllm/export.py) · 脚本：[`scripts/export.py`](../../scripts/export.py)、[`scripts/check_export.py`](../../scripts/check_export.py)、[`scripts/serve.py`](../../scripts/serve.py)
 
-前面九个阶段把一切都亲手写了一遍，为的是看清它怎样运作。没有人这样做产品。这一阶段把这两个世界连接起来：它把本仓库的模型写成其他工具读取的格式，在这些工具里运行它们，并为每个阶段指出业内做这件事所用的库。
+前面九个阶段把一切都亲手写了一遍，为的是看清它怎样运作。实际工作中，人们用的是共同的库。这一阶段把本仓库的模型写成这些库读取的文件格式。其中一个库随后载入我们的故事模型，写出与我们自己的代码相同的故事，速度是四倍。这一阶段还让别的程序能通过一个网络地址调用模型。最后有一张表，为每个阶段列出实际使用的工具。
 
 ## 导出
 
-第 5 阶段把一个公开发布的模型拆成了三个文件。导出是反过来走同一步。`scripts/export.py` 写出一个目录，其中有：
+第 5 阶段读取了一个公开模型的文件。导出就是写出这样的文件。文件里的名字取自 Hugging Face 的 `transformers`，其他工具大多跟着这个库走。`scripts/export.py` 写出一个目录，其中有：
 
-- **`model.safetensors`**，以参考实现的名字存放的权重。LoRA 适配器先合并进各自的矩阵，所以得到的是一个普通的模型。
-- **`config.json`**，用参考实现的用语写出的模型形状。第 2 阶段的架构在那里有名字：不带偏置时，它是 `LlamaForCausalLM`；查询、键和值的投影上带偏置时，它是 `Qwen2ForCausalLM`。第 3 阶段从零训练的模型，在其他所有工具看来，是一个很小的 Llama。（用专家代替 MLP 时，它是 `MixtralForCausalLM`：见 [2a](02a-moe.md)。）
-- **`tokenizer.json`**，第 1 阶段的分词器，写成 Hugging Face 的 `tokenizers` 库的格式：同样的合并规则，同样的切分模式，字节按 GPT-2 的字母表书写。还有 `tokenizer_config.json`，它把对话格式存成一个模板。
+- **`model.safetensors`**，即权重，这种文件格式只存放带名字的数组。LoRA 适配器是第 6 阶段加上的小矩阵，先把它们加进各自的权重里，得到的就是一个普通的模型。
+- **`config.json`**，即模型的形状：各项尺寸和架构的名字。第 2 阶段的架构在那里叫 `LlamaForCausalLM`。查询、键和值的投影上带偏置时，它叫 `Qwen2ForCausalLM`。所以在别的工具看来，第 3 阶段训练的模型是一个很小的 Llama。（用专家代替 MLP 时，它是 `MixtralForCausalLM`：见 [2a](02a-moe.md)。）
+- **`tokenizer.json`**，第 1 阶段的分词器，写成 Hugging Face 的 `tokenizers` 库的格式，合并规则和切分模式都不变。旁边的 `tokenizer_config.json` 把对话格式存成一个模板。
 
 微调过的 Qwen，分词器和配置从下载的文件原样复制，只有权重是新的。
+
+下面的命令需要[第 6 阶段](06-finetuning.md)的 `out/sft-words` 和 `out/sft-gsm8k-lora`：
 
 ```sh
 uv run scripts/export.py --model out/sft-words
@@ -26,9 +28,9 @@ logits: largest difference 1.18e-05 over 102,400 values
 generation: identical for 24 tokens: 'Once upon a time, there was a little kitten named Fluffy. […]'
 ```
 
-这项检查用 Hugging Face transformers 载入导出的目录，并与本仓库自己的代码比较。和第 5 阶段一样，transformers 只为这一条命令安装，不是依赖。
+这项检查用 `transformers` 载入导出的目录，并与本仓库自己的代码比较。logits 是模型给下一个 token 的原始分数，两边只差一点舍入。和第 5 阶段一样，`transformers` 只为这一条命令安装，不是依赖。
 
-微调过的 0.5B 模型以同样的方式导出。它的适配器合并进权重，于是 35 MB 的 LoRA 变成一个 2.0 GB 的完整模型，用 32 位浮点数存储：
+微调过的 0.5B 模型以同样的方式导出。35 MB 的 LoRA 适配器加进权重，得到一个 2.0 GB 的完整模型，用 32 位浮点数存储：
 
 ```sh
 uv run scripts/export.py --model out/sft-gsm8k-lora
@@ -44,7 +46,7 @@ generation: identical for 24 tokens: 'The kitten curled up on the windowsill, it
 
 ## 在别处运行
 
-**MLX** 是 Apple 的数组框架，它原样运行导出的目录：
+**MLX** 是 Apple 为自家芯片写的计算库，它原样运行导出的目录：
 
 ```sh
 uv run --with mlx-lm python -m mlx_lm generate --model out/export/sft-words \
@@ -57,15 +59,18 @@ happy kitten. She loved to play in the garden with her friends. […]
 Generation: 100 tokens, 1853.896 tokens-per-sec
 ```
 
-这与本仓库的采样器在温度为 0 时写出的故事，逐个 token 相同。它写得更快：mlx-lm 0.32 按默认写 100 个 token 时，单个序列每秒 1,854 个 token，第 4 阶段是 460 个。mlx_lm 在读回上一步的 token 之前，就把下一个解码步交给 GPU，所以 GPU 不必等 Python；这一点能解释多少差距，这里没有测量。这一节的检查输出和 MLX 的输出都保存在 `runs/export/` 中。
+这与本仓库在温度为 0 时写出的故事，逐个 token 相同。它写得更快：单个序列每秒 1,854 个 token，第 4 阶段是 461 个。（用的是 mlx-lm 0.32，按默认写 100 个 token。）一个原因是，mlx-lm 在读回上一个 token 之前，就把下一步交给 GPU，所以 GPU 不必等 Python。这一点能解释多少差距，没有测量。各项检查的输出和 MLX 的输出都保存在 `runs/export/` 中。
 
-**vLLM** 在配有 NVIDIA GPU 的 Linux 机器上，用 `vllm serve out/export/sft-words` 为同一个目录提供服务。在 macOS 上，vLLM 本身只能在 CPU 上运行，而且要用一个从源码构建的实验性版本，所以这里没有试。针对 Apple 的 GPU，另有一个单独的插件 vllm-metal，它让 vLLM 运行在 MLX 之上；这个也没有试。**llama.cpp** 还需要再转换一次，用它仓库里的 `convert_hf_to_gguf.py` 脚本，把这种格式转成它自己的 GGUF 文件。这一步这里同样没有试。
+还有两个程序可以使用导出的目录，这里都没有试：
 
-在本地运行的模型，通常以每个权重 4 到 8 位存储。支线 [10a](10a-quantization.md) 写出这样的文件，并在 MLX 中运行它。
+- **vLLM** 是同时应付许多请求的服务器。在配有 NVIDIA GPU 的 Linux 机器上，`vllm serve out/export/sft-words` 就为这个目录提供服务。在 macOS 上，vLLM 本身只能在 CPU 上运行，而且要用从源码构建的实验性版本。另有一个单独的插件 vllm-metal，通过 MLX 使用 Apple 的 GPU。
+- **llama.cpp** 在普通电脑上运行模型。它需要再转换一次，用它仓库里的 `convert_hf_to_gguf.py` 脚本，转成它自己的 GGUF 文件。
+
+在笔记本电脑上运行的模型，常以每个权重 4 到 8 位存储。支线 [10a](10a-quantization.md) 写出这样的文件，并在 MLX 中运行它。
 
 ## 服务
 
-模型要放在 HTTP 接口后面，才能为别的程序所用，而人人都用的那一种接口是 OpenAI 的 chat completions。`scripts/serve.py` 在标准库的 HTTP 服务器上用 130 行实现了它：
+别的程序可以通过 HTTP 接口使用模型：向一个网络地址发出请求，再收到回答。许多程序用的是同一种接口，即 OpenAI 的 chat completions。`scripts/serve.py` 用 130 行实现了它，HTTP 服务器用的是 Python 标准库里的：
 
 ```sh
 uv run scripts/serve.py --model out/sft-words
@@ -80,11 +85,15 @@ data: {"object": "chat.completion.chunk", "choices": [{"index": 0, "delta": {"co
 data: [DONE]
 ```
 
-任何 OpenAI 接口的客户端库，都可以把地址指向它。
+每个 `data` 行带来回答的下一小段。OpenAI 接口的客户端库都可以用在这个服务器上。
 
-同时到达的请求放在一起回答，因为第 4 阶段测到，往批里再加一个序列，几乎不增加代价。它们在两个解码步之间加入运行中的批，结束时离开：这就是连续批处理，支线 [4c](04c-continuous-batching.md) 构建并测量了它。vLLM 这样的生产环境服务器，在同一个循环周围还加了更多东西。它按内存块分配 KV 缓存，这样就不用为永远不会写出的文本预留内存（分页注意力），并且复用几个请求共有的提示词前缀的缓存。
+同时到达的请求放在一批里回答，因为第 4 阶段测到，往批里再加一个序列，几乎不增加代价。请求在两步之间加入运行中的批，回答结束时离开。这就是连续批处理，支线 [4c](04c-continuous-batching.md) 构建并测量了它。
+
+vLLM 这样的生产环境服务器，在同一个循环周围还加了更多东西。KV 缓存存的是前面各个 token 的键和值，它把 KV 缓存分成小块存放，所以不用为永远不会写出的文本预留内存。这叫做分页注意力。几个请求的提示词开头相同时，它们共用那一部分缓存。
 
 ## 对照表
+
+每行是一个阶段或一条支线，列出这里用的文件和实践中用的工具。右边一列的核函数（kernel），是为 GPU 写的一段计算程序：
 
 | 阶段 | 本仓库 | 实践中 |
 |---|---|---|
@@ -117,15 +126,15 @@ data: [DONE]
 | 10 服务 | `scripts/serve.py` | vLLM，一个与 OpenAI 兼容的接口 |
 | 10a 量化 | `quantize.py` | llama.cpp 的 GGUF 文件、`mlx_lm.convert -q`、bitsandbytes；GPTQ 和 AWQ 用于更聪明的舍入 |
 
-这些库增加的是规模、覆盖面，以及多年来修掉的错误。它们没有增加想法：每一行里，它们算的就是左边那一列算的东西。
+这些库更快，支持的模型更多，还有多年来修掉的错误。大多数行里，中心的那段计算就是这里写的那一段。
 
-在读一个强化学习框架之前，有一处规模带来的差别值得先知道。在本仓库里，采样和训练发生在同一个进程里，用的是同一份权重。规模大了，它们是两个分开的系统。vLLM 这样的推理引擎生成 rollout，训练器使用它们，而大部分工程都花在两者之间传送权重和样本上。
+大模型的强化学习，组织方式不同。在本仓库里，采样和训练发生在同一个进程里，用的是同一份权重。在 verl 这样的框架里，它们是两个分开的系统。vLLM 这样的推理引擎采样回答，训练器更新模型。每一步都要在两者之间传送权重和样本。
 
 ## 练习
 
 1. 导出第 3 阶段的模型（`--model out/base`），用 `mlx_lm` 生成一个故事。它没有受过对话训练：你得给它什么样的提示词？
-2. 把一个 OpenAI 客户端库指向 `scripts/serve.py`，通过它和 Qwen 对话。
-3. 分别用 `--slots 16` 和 `--slots 1` 启动服务器，同时向它发送 32 个请求。两种情况下，最后一个请求各要等多久才得到第一个 token？
+2. 用一个 OpenAI 客户端库连接 `scripts/serve.py`，通过它和 Qwen 对话。
+3. 用 `--slots 16` 启动服务器，这个数是它同时回答的请求数，再同时发去 32 个请求。然后换成 `--slots 1` 再做一次。两种情况下，最后一个请求各要等多久才得到第一个 token？
 4. 改动 `config_json` 的一行，让导出出错，但仍然能载入：改 `rope_theta`，或者改 `rms_norm_eps`。`check_export.py` 的哪一行会发现它？
 
 ## 参考文献
