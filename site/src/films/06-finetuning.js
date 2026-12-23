@@ -299,7 +299,7 @@ export default ({ vocabulary, words, before, after, full, lora, fullLog, loraLog
       },
       {
         seconds: 7,
-        caption: "LoRA takes half the time and half the memory,\nand ends at a slightly lower held-out loss.",
+        caption: "LoRA takes half the time and little over half the memory,\nand ends at a slightly lower held-out loss.",
         draw(s) {
           const measures = [
             { title: "weights trained", value: (meta) => meta.trainable_parameters, format: millions },

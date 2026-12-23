@@ -48,7 +48,7 @@ export default ({ vocabulary, model, bench }) => {
     scenes: [
       {
         seconds: 6.5,
-        caption: "Stage 5 took a published model apart into three files.\nExport is the same step backwards.",
+        caption: "Stage 5 took a published model apart into three parts.\nExport is the same step backwards.",
         draw(s) {
           const source = card(s, 70, 276, 260, 116, `out/${MODEL}`, "a model trained here");
           const step = s.group();

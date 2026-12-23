@@ -1,4 +1,4 @@
-// Stage 5 as a film: a published model is three files, and each of them
+// Stage 5 as a film: a published model has three parts, and each of them
 // becomes something this repository already has. Its weights are a file of
 // named tensors, its tokenizer is the one of stage 1 with other numbers, its
 // chat is a format of text, and tests hold it against the reference. The
@@ -77,7 +77,7 @@ export default ({ vocabulary, small, qwen, step, before }) => {
       },
       {
         seconds: 7,
-        caption: "A published model is three files. Each becomes something\nthis repository has already: Config, Transformer, Tokenizer.",
+        caption: "A published model has three parts. Each becomes something\nthis repository has already: Config, Transformer, Tokenizer.",
         draw(s) {
           const rows = [
             ["config.json", "the shape of the model", "Config", "24 layers, width 896, 14 heads"],
