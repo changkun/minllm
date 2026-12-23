@@ -358,6 +358,10 @@ select { padding: 5px 8px; border: 1px solid var(--axis); border-radius: 6px; ba
 .hero p { margin: 10px 0; color: var(--ink2); font-size: 17px; }
 .hero .subtitle { margin: 2px 0 8px; font-size: 20px; }
 .hero .byline { margin: 0 0 14px; font-size: 14px; }
+.updated { margin: 12px 0 0; font-size: 13.5px; }
+.updated a { display: inline-block; padding: 4px 12px; border: 1px solid var(--line); border-radius: 8px; color: var(--muted); text-decoration: none; }
+.updated a:hover, .updated span { color: var(--ink); }
+.updated span { font-weight: 500; margin-right: .4em; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px !important; }
 .map { margin: 32px 0 8px; }
 .map-labels, .map-row { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 0 12px; margin: 0; padding: 0; list-style: none; }

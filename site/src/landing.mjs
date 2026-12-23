@@ -66,7 +66,7 @@ export function landing({ readme, english, ed, render, labs, section, other }) {
 <p class="byline">${byline(ed)}</p>
 ${render(intro.slice(0, 2).join("\n\n"), "", ed.lang).html}
 <p class="hero-actions"><a class="button primary" href="${ed.page(stages[0].slug)}">${w.landing.start}</a>${w.landing.films ? ` <a class="button" href="${BASE}films/">${w.landing.films}</a>` : ""} <a class="button" href="#try-generate">${w.landing.run}</a> <a class="button" href="${BASE}code/">${w.landing.code}</a> <a class="button" href="${REPO}">${w.landing.repo}</a></p>
-</section>
+${ed.log ? `<p class="updated"><a href="${ed.root}changelog/"><span>${ed.log.title}</span> ${w.landing.updated(ed.log.date)}</a></p>\n` : ""}</section>
 <section class="map" aria-label="${w.header.pipeline}">
 ${map(ed)}
 <p class="map-note">${w.landing.mapNote}</p>

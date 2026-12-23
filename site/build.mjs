@@ -70,6 +70,7 @@ const files = sources(root); // the Python files that get a page of their own
 // What of the Chinese edition exists: the notes by slug, and the landing text.
 const translated = new Set(pages.filter((p) => existsSync(join(root, "docs", "zh", `${p.slug}.md`))).map((p) => p.slug));
 const zhLanding = existsSync(join(root, "README.zh.md"));
+const zhLog = existsSync(join(root, "docs", "zh", "changelog.md")); // without it the Chinese edition has no changelog page
 const chinese = translated.size > 0 || zhLanding || STRICT;
 const missingFigures = new Set(); // Chinese figures that are not there yet, shown in English
 
@@ -84,6 +85,7 @@ function href(target, base) {
   const note = path.match(/^docs\/([0-9a-z-]+)\.md(#.*)?$/);
   if (note) return `${BASE}${note[1]}/${note[2] || ""}`;
   const zh = path.match(/^docs\/zh\/([0-9a-z-]+)\.md(#.*)?$/);
+  if (zh?.[1] === "changelog" && zhLog) return `${BASE}zh/changelog/${zh[2] || ""}`;
   if (zh && pages.some((p) => p.slug === zh[1])) return translated.has(zh[1]) ? `${BASE}zh/${zh[1]}/${zh[2] || ""}` : `${BASE}${zh[1]}/`;
   if (files.includes(path)) return `${BASE}code/${path}/`;
   return `${REPO}/${/\.[a-z]+$/.test(path) ? "blob" : "tree"}/main/${path.replace(/\/$/, "")}`;
@@ -198,6 +200,20 @@ const across = {
   interactive: (lang) => (chinese ? (lang === "en" ? `${BASE}zh/interactive/` : `${BASE}interactive/`) : undefined),
 };
 
+// The changelog of an edition: docs/changelog.md, a page of its own outside the
+// pipeline. Its entries are `## ` headings that open with a date, the latest
+// first; the landing page shows the first date.
+function changelog(lang) {
+  const base = lang === "en" ? "docs" : `docs/${lang}`;
+  const source = readFileSync(join(root, base, "changelog.md"), "utf8");
+  const heading = source.match(/^# (.+)$/m)[1];
+  const date = source.match(/^## (\d{4} 年 \d{1,2} 月 \d{1,2} 日|[A-Z][a-z]+ \d{1,2}, \d{4})/m)?.[1];
+  if (!date || source.search(/^## /m) !== source.indexOf(`## ${date}`)) throw new Error(`${base}/changelog.md: the first entry must open with its date`);
+  return { slug: null, title: heading, files: "", date, ...render(source.replace(/^# .+\n/, ""), base, lang, heading) };
+}
+en.log = changelog("en");
+if (zhLog) zh.log = changelog("zh");
+
 const titles = Object.fromEntries(Object.values(notes).map((note) => [note.slug, note.title]));
 // The element that a chapter's film is played in.
 function screen(slug) {
@@ -247,6 +263,9 @@ const reel = films().map((slug) => `<h2 id="${slug}"><span class="num">${notes[s
 mkdirSync(join(dist, "films"), { recursive: true });
 writeFileSync(join(dist, "films", "index.html"), page({ slug: null, title: "Films", files: "", html: `<p>Every chapter as a film of about a minute, in the order of the pipeline. A film is drawn by the page from the runs logged in the repository, so it can be stopped and moved to any second. The note below each title has the whole chapter. The same films are video files, attached to the <a href="${REPO}/releases">releases on GitHub</a>.</p>\n${reel}`, headings: films().map((slug) => ({ id: slug, text: `${notes[slug].n} ${notes[slug].title}` })) }, en));
 
+mkdirSync(join(dist, "changelog"), { recursive: true });
+writeFileSync(join(dist, "changelog", "index.html"), page(en.log, en, zhLog ? `${BASE}zh/changelog/` : undefined));
+
 // The code: one page per Python file, and a list of them all.
 const explained = (path) => [...(explains[path] || [])].map((slug) => notes[slug]);
 for (const path of files) {
@@ -273,9 +292,13 @@ if (chinese) {
   mkdirSync(join(dist, "zh", "interactive"), { recursive: true });
   writeFileSync(join(dist, "zh", "interactive", "index.html"), gallery(zh));
   writeFileSync(join(dist, "zh", "404.html"), notFound(zh));
+  if (zhLog) {
+    mkdirSync(join(dist, "zh", "changelog"), { recursive: true });
+    writeFileSync(join(dist, "zh", "changelog", "index.html"), page(zh.log, zh, `${BASE}changelog/`));
+  }
 
   const untranslated = pages.filter((p) => !translated.has(p.slug)).map((p) => p.slug);
-  const missing = [...untranslated.map((slug) => `docs/zh/${slug}.md`), ...(zhLanding ? [] : ["README.zh.md"]), ...(STRICT_FIGURES ? [...missingFigures].sort().map((name) => `docs/zh/figures/${name}`) : [])];
+  const missing = [...untranslated.map((slug) => `docs/zh/${slug}.md`), ...(zhLanding ? [] : ["README.zh.md"]), ...(zhLog ? [] : ["docs/zh/changelog.md"]), ...(STRICT_FIGURES ? [...missingFigures].sort().map((name) => `docs/zh/figures/${name}`) : [])];
   if (STRICT && (missing.length || problems.length)) throw new Error(`STRICT_ZH: the Chinese edition is not whole.\n${[...missing.map((m) => `missing ${m}`), ...problems].join("\n")}`);
   report = `Chinese edition: ${translated.size} of ${pages.length} notes${zhLanding ? " and the landing page" : ""}`;
   if (untranslated.length || !zhLanding) report += `; not yet in Chinese, shown in English: ${[...untranslated, ...(zhLanding ? [] : ["README.zh.md"])].join(", ")}`;

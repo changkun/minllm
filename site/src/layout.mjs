@@ -92,7 +92,7 @@ ${other ? `<a class="tool lang" href="${other}" hreflang="${CODE[there]}" title=
 ${body}
 <footer class="foot">
 <p>${w.footer.about(`${REPO}/tree/main/runs`)}</p>
-<p>${byline(ed)} · <a href="${REPO}">${w.footer.code}</a> · <a href="${REPO}/blob/main/LICENSE">${w.footer.license}</a></p>
+<p>${byline(ed)} · ${ed.log ? `<a href="${ed.root}changelog/">${ed.log.title}</a> · ` : ""}<a href="${REPO}">${w.footer.code}</a> · <a href="${REPO}/blob/main/LICENSE">${w.footer.license}</a></p>
 </footer>
 <dialog class="viewer" aria-label="${w.viewer.label}">
 <div class="viewer-bar"><span class="viewer-hint">${w.viewer.hint}</span><button type="button" data-zoom="out" aria-label="${w.viewer.out}">−</button><button type="button" data-zoom="in" aria-label="${w.viewer.in}">+</button><button type="button" data-zoom="fit">${w.viewer.fit}</button><button type="button" class="primary" data-zoom="close">${w.viewer.close}</button></div>
