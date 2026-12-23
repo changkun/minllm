@@ -109,35 +109,40 @@ weights, that decides how many requests fit in memory.
 | CPU, 1 sequence | 2.54 s | 0.52 s | 5× faster |
 | CPU, 64 sequences | 73.5 s | 3.19 s | 23× faster |
 
-The first row is the surprise. For a single sequence on the GPU the cache
-changes nothing, and the reason is worth knowing. A forward pass of this model
+The first row is the surprise. For a single
+sequence on the GPU the cache does not help: the run with it took 19 percent
+longer. The likely reason is worth knowing. A forward pass of this model
 is a few hundred small operations, and each costs a fixed amount to dispatch
 to the GPU, 2 to 2.5 ms for the whole pass, whether it carries one token or
-255. The GPU is nearly idle either way. The cache removes arithmetic, and
-arithmetic was not what the time went to. The side topic
+255. That the
+time hardly depends on the length suggests that the GPU waits for most of it,
+though the benchmark does not measure how busy it is. The cache removes
+arithmetic, and arithmetic does not seem to be what the time went to. The side topic
 [4b](04b-speculative.md) puts that idle time to use: a cheap draft guesses
 several tokens, and one pass of the model checks them all.
 
 Once the arithmetic matters, the cache wins by a factor that grows with
 length: with 64 sequences on the GPU, and already for one sequence on the CPU.
-Note also that for a single sequence the CPU, with a cache, is faster than the
-GPU. Small models and small batches do not need a GPU.
+Note also that for a single sequence the CPU, with a cache, is slightly faster
+than the GPU. That holds for this 14M model on this laptop; another model or
+machine has to be measured.
 
 The same holds for larger models, with the thresholds moved: stage 5 repeats
-the measurement on a 0.5B model, where the cache starts to pay for a single
-sequence once the context reaches a few hundred tokens.
+the measurement on a 0.5B model, where the cache does not help a single
+sequence after a prompt of 32 tokens, and makes it 2.6 times faster after one of
+512. No length between the two was measured.
 
 ## Many sequences at once
 
 ![Tokens per second against batch size](figures/inference-batch.svg)
 
-For the same reason, a second sequence in the batch is almost free. From 1 to
-64 sequences, throughput grows 32 times: each one slows down a little, and
-there are 64 of them. Beyond that the GPU is actually busy and the curve
-flattens, at about 22,000 tokens per second.
+For the same reason, a few more sequences in the batch are almost free: 4
+sequences give 3.8 times the throughput of one. From 1 to
+64 sequences, throughput grows 32 times: each one runs at about half
+the speed, and there are 64 of them. Beyond that the curve flattens, and
+reaches about 22,000 tokens per second at 1,024 sequences.
 
-This is the single most important fact about serving language models, and it
-is why later stages generate hundreds of samples per step without waiting
+This matters a great deal when serving language models, and it is why later stages generate hundreds of samples per step without waiting
 long.
 
 A batch needs rows of equal length, and prompts differ. `stream` pads the

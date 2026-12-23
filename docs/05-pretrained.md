@@ -174,7 +174,7 @@ own answers were right.
 ![Cache speedup by prompt length, and throughput by batch size, for the 0.5B model](figures/pretrained-generation.svg)
 
 The cache of stage 4 keeps the keys and values of earlier tokens, so that each
-new token costs one short pass. On the GPU it did nothing there for a single
+new token costs one short pass. On the GPU it did not help there for a single
 sequence of the small model. This model has 35 times the parameters, and after
 a short prompt a single sequence still gains nothing. A pass through 24 layers
 costs about 10 ms of overhead before any arithmetic. After a longer prompt the

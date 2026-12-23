@@ -25,8 +25,11 @@ weights. Training a model of N parameters on D tokens costs about
 
     C = 6 N D
 
-Attention over the window adds a few percent here, which the rule leaves
-out. Stage 3's run, 14.2M parameters on 98M tokens, cost 8.4e15 operations.
+The rule leaves out the attention scores over the window of 256 tokens.
+Computed for every pair of positions, they add 11 percent for stage 3's
+model, 18 percent for the smallest model below and 9 percent for the
+largest; half of that if only the pairs the causal mask allows are counted.
+So the rule undercounts small models the most. Stage 3's run, 14.2M parameters on 98M tokens, cost 8.4e15 operations.
 
 ## Eight sizes
 
@@ -55,18 +58,20 @@ Stage 3 trained width 384 at 1e-3, half of its best here.
 
 ## Four budgets
 
-Then every size is trained at every budget of 3e14, 1e15, 3e15 and 1e16
-operations, as many tokens as the budget buys it, each run with its own
-schedule: the learning rate warms up for a thirtieth of the run and decays
+Then the sizes are trained at budgets of 3e14, 1e15, 3e15 and 1e16
+operations. Two limits on the number of tokens, given below, leave 20 of
+the 32 combinations. A run reads as many tokens as the budget buys its
+size, and has its own schedule: the learning rate warms up for a thirtieth of the run and decays
 to a tenth at its end, as in stage 3. A run that is cut short of its
-schedule ends with a higher loss than one planned for that length, which
-is the mistake Hoffmann et al. (2022) found in the first scaling laws.
+schedule ends with a higher loss than one planned for that length, which Hoffmann et al. (2022) gave as one reason why the first scaling
+laws favored larger models. Exercise 1 looks at another.
 
 Stage 3's training text, the first 512 MB of TinyStories, is 131M tokens.
 A small model at a large budget would read it many times, and repeated
 text is worth less than new text, so every size reads it at most 1.7
 times, and only the smallest size of each budget reads any of it twice.
-That run is there so that the valley has a run on its small side.
+That run is there to put a run on the small side of the valley, which
+works at three of the four budgets.
 Muennighoff et al. (2023) found text read up to four times worth almost as
 much as new text. Every run also has at least 8M tokens, about 500 steps.
 That leaves 20 runs, 4 to 6 per budget.
@@ -101,14 +106,16 @@ Fitted to all 20 runs, as Hoffmann et al. fitted theirs:
 
     L(N, D) = 1.16 + 1625 / N^0.573 + 77435 / D^0.709
 
-E, 1.16, is the loss that neither more size nor more text would get below.
+E, 1.16, is the loss that by this law neither more size nor more text
+would get below. It is extrapolated: the lowest loss measured is 1.433.
 The exponents are larger than Chinchilla's 0.34 and 0.28: here the loss
 falls faster with both than in Chinchilla's runs, which differ in the text,
 the tokenizer and the size of the models. The law misses 15 of its 20 runs
-by less than 0.01. The larger misses, up to 0.061, are at the smallest
-budget, whose runs are the shortest, at 14.2M parameters on 12M tokens,
-under one token per parameter, and 0.013 at 1.08M parameters on 155M
-tokens. Minimized along C = 6 N D, the law's own best size grows as
+by less than 0.01. The largest miss, 0.061, is at 14.2M parameters on 12M tokens, under one
+token per parameter. Three more, of 0.032 to 0.057, are at the smallest
+budget, and one of 0.013 is at 1.08M parameters on 155M tokens. Short
+training alone does not explain them: the shortest run, 20.3M parameters on
+8.2M tokens, is off by 0.001. Minimized along C = 6 N D, the law's own best size grows as
 C^0.55, close to the floors' 0.58.
 
 A law is worth having if it predicts a run before it is made. Fitted
@@ -149,8 +156,9 @@ On an M5 Pro, shared with other runs, the sweep took 1.2 hours and the grid
    points along the way, instead of training a run per budget. Which law do
    you get, and why does it favor larger models?
 3. Use the fitted law to choose the size for a budget of 3e16, train it, and
-   compare the loss with the law's. It reads TinyStories several times:
-   how much does that cost against Muennighoff et al.'s estimate?
+   compare the loss with the law's. The law picks about 20M parameters on 250M tokens, which reads the
+   training text 1.9 times: does the second reading cost anything, against
+   Muennighoff et al.'s estimate?
 4. Answer stage 3's exercise 4 from the law: for five minutes and for an
    hour of this laptop, which size? Then train both and check.
 5. Fit L(N, D) by least squares in place of the Huber loss, and with the
@@ -162,19 +170,21 @@ On an M5 Pro, shared with other runs, the sweep took 1.2 hours and the grid
 
 ## In practice
 
-- **Every large run is planned from small ones.** Laboratories fit laws
-  like this one on many runs of increasing size before committing to a
-  final run, and check the final run against the law as it trains.
-- **Most models are trained far past the best split.** The law minimizes
-  the cost of training, but a model that is served to many users costs more
-  to run than to train, and the running cost depends on its size alone. So
-  small models are trained on far more tokens than the law prefers: Llama
+- **Large runs can be planned from small ones.** Hoffmann et al. fitted
+  their law on many smaller runs, and chose the size of Chinchilla, 70B
+  parameters, from it.
+- **Some models are trained far past the best split.** The law minimizes
+  the cost of training only. A model that is served to many users can cost
+  more to run than to train. Running cost depends on the length of the
+  texts, the batch size, the precision and the hardware, and with those
+  fixed a smaller model is cheaper. So a small model may be trained on far
+  more tokens than the law prefers: Llama
   3's 8B model on about 15 trillion, some 1,900 per parameter (Grattafiori
   et al., 2024). The loss keeps falling, slowly.
 - **The constants belong to the data and the recipe.** E, A and B change
   with the text, the tokenizer and the architecture; a law is fitted again
-  for every new mix. The shape, two power laws and a floor, has held across
-  all of them.
+  for every new mix. The shape, two power laws and a floor, fitted both
+  Chinchilla's runs and the ones here.
 - **Hyperparameters have to transfer.** A law fitted on small models
   predicts large ones only if the large ones are trained as well. The best
   learning rate moves with width, as it did here, and parametrizations such
