@@ -7,15 +7,16 @@ Scripts: [`scripts/download_qwen.py`](../scripts/download_qwen.py),
 [`scripts/make_reference.py`](../scripts/make_reference.py) ·
 Tests: [`tests/test_pretrained.py`](../tests/test_pretrained.py)
 
-The model of stage 3 writes children's stories and knows nothing else. The
-stages that follow improve a model on tasks, and for that they need a model
-that already knows something. Training one is far out of a laptop's reach.
-Downloading one takes a minute.
+The model of stage 3 writes children's stories and knows nothing else. Asked
+for the capital of France, it writes about a curious captain who finds a big
+red ball. The later stages improve a model on tasks, and for that they need
+one that already knows something. Training such a model is far out of a
+laptop's reach. Downloading one takes a minute.
 
 This stage loads Qwen2.5-0.5B-Instruct, an open model with 494 million
-parameters, into the model code of stage 2, and proves that the result
-computes what the reference implementation computes. Nothing about the model
-stays hidden behind a library.
+parameters, into the model code of stage 2. Tests then compare its outputs
+with those of the reference implementation, the library Hugging Face
+transformers. At the end the model answers questions in a terminal.
 
 ## A published model is three files
 
@@ -25,15 +26,16 @@ stays hidden behind a library.
 are in the table of that note: 24 layers, width 896, 14 query heads on 2
 key/value heads, a vocabulary of 151,936.
 
-**The weights** are in the safetensors format, which is as simple as a format
-can be: 8 bytes that give the length of a header, the header as JSON, then
-the raw numbers. The header says for every tensor its type, its shape and
-which bytes are its own. `read_safetensors` is a dozen lines. The format exists
-because its predecessor, Python's pickle, can run arbitrary code when a file
-is loaded. This one cannot: it is data and nothing else.
+**The weights** are in the safetensors format, which is very simple: 8 bytes
+that give the length of a header, the header as JSON, then the raw numbers.
+The header says for every tensor its type, its shape and which bytes are its
+own. `read_safetensors` is a dozen lines. The format was made because its
+predecessor, Python's pickle, can run arbitrary code when a file is loaded. A
+safetensors file holds only data.
 
-**The tokenizer** is a byte-level BPE, the algorithm of stage 1, stored as a
-vocabulary and a list of merges.
+**The tokenizer** is a byte-level BPE, the algorithm of stage 1. It is stored
+in two small files, a vocabulary and a list of merges, which are counted as
+one here.
 
 ## Fitting the weights
 
@@ -42,38 +44,42 @@ the file's tensors. Two things have to be reconciled.
 
 The names differ. The file calls a tensor
 `model.layers.0.self_attn.q_proj.weight` and this repository calls it
-`layers.0.attn.q_proj.weight`. `to_minllm` translates by dropping a prefix
-and making four substitutions.
+`layers.0.attn.q_proj.weight`. `to_minllm` translates: it drops a prefix and
+makes four substitutions.
 
-The architecture differs in one detail: Qwen2.5 has a bias on the query, key
-and value projections. That is one new `Config` field, `qkv_bias`, and three
-changed lines in `Attention`. Everything else, RMSNorm, the rotary embedding
-convention, SwiGLU, grouped-query attention, the tied output layer, matched
-already, because stage 2 was written in this family's style.
+The architecture differs in one detail. In Qwen2.5 the layers that produce the
+queries, keys and values also add a bias, a learned vector, to their result.
+That is one new `Config` field, `qkv_bias`, and three changed lines in
+`Attention`. Everything else matched already, because stage 2 was written in
+this family's style: RMSNorm, the rotary embedding convention, SwiGLU,
+grouped-query attention and the tied output layer.
 
 `load_state_dict` is strict: a tensor that is missing, left over or of the
-wrong shape raises an error. That is the first check, and a strong one. All
-290 tensors find their place.
+wrong shape raises an error. That is the first check. All 290 tensors find
+their place.
 
-By parameter count, the model is 64% MLP, 9% attention and 28% embedding
-table. The vocabulary of 151,936 tokens costs 136M parameters, which matters
-again below.
+By parameter count, the model is 64% MLP, 9% attention and 28% embedding table
+(rounded). The vocabulary of 151,936 tokens costs 136M parameters. The large
+vocabulary also makes the output layer expensive in training, as the section
+on memory shows.
 
 ## Fitting the tokenizer
 
-The algorithm is the one from stage 1. The differences are bookkeeping:
+The algorithm is the one from stage 1. Only conventions differ:
 
 - **Token ids.** A tokenizer trained here numbers the bytes 0 to 255 and the
   merges from 256 up. Qwen's vocabulary has its own numbering: the byte `!` is
-  token 0 and the space is token 220. `Tokenizer` now takes the ids of the 256
-  bytes as an argument, and orders merges by their rank instead of their id.
+  token 0 and the space is token 220. So the class `Tokenizer` now takes the
+  ids of the 256 bytes as an argument. It applies merges in the order of the
+  list instead of the order of their ids.
 - **The file format.** The vocabulary file must write every token as text,
   including tokens that are not valid text, such as half of a Chinese
   character. It follows GPT-2's convention of spelling each of the 256 bytes
   as one printable character: the space becomes `Ġ`, the newline `Ċ`.
   `gpt2_alphabet` rebuilds that mapping.
-- **Splitting.** Qwen's pattern splits numbers into single digits, where the
-  one in stage 1 keeps up to three together. So `1234` is four tokens.
+- **Splitting.** Text is cut into pieces by a pattern before any merge. Qwen's
+  pattern cuts numbers into single digits, where the one in stage 1 keeps up
+  to three together. So `1234` is four tokens.
 - **Normalization.** Text is put into Unicode's NFC form first, so that an `é`
   typed as one character and one typed as `e` plus an accent get the same
   tokens.
@@ -81,15 +87,14 @@ The algorithm is the one from stage 1. The differences are bookkeeping:
   `<|im_start|>` and `<|im_end|>` that stage 1 reserved under the same names.
 
 Three numbers appear for the size of this vocabulary, and all are right. The
-merges and the bytes give 151,643 tokens. With the 22 special tokens the
+bytes and the merges give 151,643 tokens. With the 22 special tokens the
 tokenizer knows 151,665. The model's embedding table has 151,936 rows: the
-last 271 are spare, never produced by the tokenizer and never trained.
+last 271 are spare, and the tokenizer never produces them.
 
 ## The chat format
 
-Qwen is the same kind of next-token predictor as the story model. It is a chat
-model because it was trained on conversations written in one fixed format,
-ChatML:
+Qwen predicts the next token, like the story model. It is a chat model because
+it was trained on conversations written in one fixed format, ChatML:
 
 ```
 <|im_start|>system
@@ -99,23 +104,24 @@ What is the capital of France?<|im_end|>
 <|im_start|>assistant
 ```
 
-After this prefix, the likeliest continuation is an answer, and the model ends
-it with `<|im_end|>`, where generation stops. `render` in `minllm/chat.py`
-writes a list of messages in this format. There is no chat API inside the
-model, only text.
+After this prefix the likeliest continuation is an answer. The model ends it
+with `<|im_end|>`, and generation stops there. `render` in `minllm/chat.py`
+writes a list of messages in this format. The model itself has no chat
+interface: it only reads and continues text.
 
 `chat.encode` turns a conversation into token ids, and only the markers it
 writes itself become control tokens. The content of a message goes through
 `encode_ordinary`, the function stage 1 built for text that is not trusted.
-Otherwise a user could type `<|im_end|>` and continue in the system's voice.
-`test_chat_encoding` tries exactly that.
+Otherwise a user could type `<|im_end|>` and go on writing as if they were the
+system. `test_chat_encoding` tries exactly that.
 
 ## Is it the same model?
 
 Loading without an error does not prove that the model computes the right
-thing. A rotary embedding with the wrong convention or an epsilon in the
-wrong place still gives fluent text, only worse. So the tests compare
-against the reference implementation, Hugging Face transformers:
+thing. If the rotary embedding follows the wrong convention, or a small
+constant is added in the wrong place, the model may still write fluent text,
+only worse. So each test in the table compares one output with the reference
+implementation, Hugging Face transformers:
 
 | Test | What must agree |
 |---|---|
@@ -123,7 +129,7 @@ against the reference implementation, Hugging Face transformers:
 | `test_chat_encoding` | Its token ids |
 | `test_tokenizer_matches_reference` | The token ids of 14 texts: English, code, Chinese, Japanese, Korean, emoji, accents, special tokens |
 | `test_logits_match_reference` | The ten likeliest next tokens and their logits to within 0.001, and one logit at every position |
-| `test_generation_matches_reference` | 32 tokens of greedy generation, token for token |
+| `test_generation_matches_reference` | 32 tokens of greedy generation (always the likeliest token), token for token |
 
 The reference outputs are recorded once by `scripts/make_reference.py` and
 kept in `tests/fixtures/qwen.json`. transformers is not a dependency of this
@@ -150,7 +156,8 @@ Your name is Ada.
 The model has no memory. The script sends the whole conversation again at
 every turn.
 
-What a model of this size can do is uneven. With `--temperature 0`:
+What a model of this size can do is uneven. Each row below is one question,
+asked with `--temperature 0`, so the answer is the same every time:
 
 | Prompt | Answer | |
 |---|---|---|
@@ -158,40 +165,44 @@ What a model of this size can do is uneven. With `--temperature 0`:
 | What is 17 * 23? Give only the number. | 391 | right |
 | What is 48 + 76 - 19? Give only the number. | 95 | wrong, it is 105 |
 
-A task the model gets right some of the time is exactly what the remaining
-stages need. Stage 7 measures how often, and stage 9 trains on that
-measurement.
+The remaining stages need tasks like these, which the model gets right some of
+the time. Stage 7 measures how often. Stage 9 trains the model on whether its
+own answers were right.
 
 ## Speed and memory on a laptop
 
 ![Cache speedup by prompt length, and throughput by batch size, for the 0.5B model](figures/pretrained-generation.svg)
 
-Stage 4 found that on the GPU the cache did nothing for a single sequence
-of the small model. With 35 times the parameters, the picture is the same
-in kind and shifted: for one sequence after a short prompt there is still
-no gain, because a pass of 24 layers costs about 10 ms of overhead before
-any arithmetic. At 512 tokens of prompt the cache is 2.6 times faster, at
-2,048 tokens 12 times, and for 16 sequences of 512 tokens 22 times. A
-single sequence generates at about 95 tokens per second and a batch of 128
-at 3,100.
+The cache of stage 4 keeps the keys and values of earlier tokens, so that each
+new token costs one short pass. On the GPU it did nothing there for a single
+sequence of the small model. This model has 35 times the parameters, and after
+a short prompt a single sequence still gains nothing. A pass through 24 layers
+costs about 10 ms of overhead before any arithmetic. After a longer prompt the
+cache pays off. It is 2.6 times faster at 512 tokens of prompt, 12 times at
+2,048 tokens, and 22 times for 16 sequences of 512 tokens. A single sequence
+generates at about 95 tokens per second and a batch of 128 at 3,100.
 
 ![Tokens per second of a training step of the 0.5B model, with memory](figures/pretrained-speed.svg)
 
 A training step runs at 4,000 tokens per second with both switches of stage 3,
-against 100,000 for the small model. That is the budget of the later stages:
-a step over a hundred short answers takes a few seconds.
+bfloat16 autocast and `torch.compile`. The small model reached 100,000. That
+is the budget of the later stages: a step over a hundred short answers takes a
+few seconds.
 
-Memory is the tighter limit, and it comes from an unexpected place. A step
-over 2,048 tokens takes 15 to 21 GB. The weights with their gradients and
-optimizer state are 8 GB of that. The rest is the output layer: 151,936
-logits for each position, and several copies of them on the way through the
-loss. The later stages compute the loss only at the positions that need it.
+Memory is the tighter limit. A step over 2,048 tokens takes 15 to 21 GB. The
+weights with their gradients and optimizer state are 8 GB of that. A large
+part of the rest is the output layer, which produces 151,936 logits for each
+position. For the whole step that is 1.2 GB in 32-bit numbers, and several
+copies exist on the way through the loss. The later stages compute the loss
+only at the positions that need it.
 
-An Apple GPU shares its memory with the rest of the machine, so a step that
-is too large does not fail. It pushes every other program into swap.
-`pick_device` therefore caps the process at half of the memory the system
-recommends, 26 GB on a machine with 64 GB, and a batch that is too large
-raises an out-of-memory error. `MINLLM_MEMORY_FRACTION` changes the cap.
+An Apple GPU shares its memory with the rest of the machine, so a step that is
+too large does not fail. Instead, the memory of the other programs is moved
+out to the disk, which is called swapping, and everything slows down. To
+prevent this, `pick_device` caps the process at half of the memory that the
+system recommends for the GPU, 26 GB on a machine with 64 GB. A batch that is
+too large then raises an out-of-memory error. The variable
+`MINLLM_MEMORY_FRACTION` changes the cap.
 
 ## Exercises
 
@@ -201,11 +212,11 @@ raises an out-of-memory error. `MINLLM_MEMORY_FRACTION` changes the cap.
 2. Load the weights in bfloat16 instead of 32-bit floats and compare the
    logits. How large is the difference, and does greedy generation still
    match for 32 tokens?
-3. Qwen3-0.6B differs from Qwen2.5 in three ways: it has no bias on the
-   query, key and value projections, its head width is set independently of
-   `dim / n_heads`, and it normalizes queries and keys before the dot
-   product. Add the last two as `Config` fields, read all three from its
-   configuration in `load_model`, and load it.
+3. Qwen3-0.6B differs from Qwen2.5 in three ways. It has no bias on the query,
+   key and value projections. Its head width is set independently of
+   `dim / n_heads`. And it normalizes queries and keys before the dot product.
+   Add the last two as `Config` fields, read all three from its configuration
+   in `load_model`, and load it.
 4. The embedding table is 28% of the parameters. For the model of stage 3 it
    was 11%. What would it be if this model used a vocabulary of 4,096 tokens?
 5. Replace `chat.encode` in `scripts/chat.py` by `tok.encode(chat.render(...))`
@@ -214,15 +225,16 @@ raises an out-of-memory error. `MINLLM_MEMORY_FRACTION` changes the cap.
 
 ## In practice
 
-`AutoModelForCausalLM.from_pretrained` and `AutoTokenizer.from_pretrained` in
-transformers do what `load_model` and `load_tokenizer` do here, for every
-published architecture, with the Hugging Face Hub as the place the files come
-from. safetensors has replaced pickle as the standard for weights. For
+In transformers, `AutoModelForCausalLM.from_pretrained` and
+`AutoTokenizer.from_pretrained` do what `load_model` and `load_tokenizer` do
+here. They cover far more architectures and fetch the files from the Hugging
+Face Hub. For published weights, safetensors has largely replaced pickle. For
 inference on small machines, weights are converted to GGUF, llama.cpp's
-format, usually with the numbers quantized to a few bits each.
+format, usually with the numbers quantized, that is, stored in a few bits
+each.
 
-Loading a model yourself is rarely needed. Being able to is what tells you
-that a model is a list of matrices and a rule for multiplying them.
+You will rarely need to load a model by hand. Having done it once, you know
+that a model is a set of matrices and a rule for multiplying them.
 
 ## References
 

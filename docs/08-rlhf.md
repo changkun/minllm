@@ -14,19 +14,20 @@ Tests: [`tests/test_preferences.py`](../tests/test_preferences.py),
 
 Fine-tuning needs examples of the right answer. For much of what people want
 from a model there is no right answer to write down. Which of two stories is
-nicer? Which reply is more helpful? People cannot define it, and they can
-tell, when shown two candidates, which one they prefer.
+nicer? Which reply is more helpful? People find it hard to say what makes one
+better. Shown two candidates, they can still tell which one they prefer.
 
 Reinforcement learning from human feedback (RLHF) builds on that. It collects
 comparisons, fits a model of what the annotators prefer, and improves the
-language model against it. It is the method behind the first widely used chat
-models, and the order of this note follows Nathan Lambert's
-[RLHF Book](https://rlhfbook.com/), which treats every step at length.
+language model against it. The first widely used chat models were trained this
+way. Here the stories of the 14M story model come to match an annotator's
+taste, and one run shows what goes wrong when training follows the scores too
+far. The order of this note follows Nathan Lambert's [RLHF
+Book](https://rlhfbook.com/), which treats every step at length.
 
-Everything here runs on the 14M story model, and no step takes longer than
-seven minutes on a laptop.
+No step takes longer than seven minutes on a laptop.
 
-![The RLHF pipeline: comparisons, a reward model, and three ways to use it](figures/rlhf-pipeline.svg)
+![The RLHF pipeline: comparisons, a reward model, and three ways to a better story](figures/rlhf-pipeline.svg)
 
 ## Preferences, and a stand-in for the human
 
@@ -34,23 +35,25 @@ The data of RLHF is a list of comparisons: a prompt, two replies, and which
 one an annotator preferred.
 
 This repository cannot hire annotators, so `minllm/preferences.py` plays one.
-It has a *taste*, a function that scores a story, and compares two stories by
-their scores with noise, as a person would:
+It has a *taste*, a function that scores a story. It compares two stories by
+their scores, and like a person it does not always decide the same way:
 
 ```python
 p(prefers a over b) = sigmoid((taste(a) - taste(b)) / noise)
 ```
 
-This is the Bradley-Terry model of a comparison. The simulated annotator
-likes stories that end happily, that have someone speak, and that are short,
-and dislikes gloomy and unfinished ones.
+The sigmoid turns any number into a probability between 0 and 1. A large
+difference in taste makes the choice nearly certain, and a small one makes it
+close to a coin toss. This is the Bradley-Terry model of a comparison. The
+simulated annotator likes stories that end happily, that have someone speak,
+and that are short. It dislikes gloomy and unfinished ones.
 
 The taste is hidden from every training step, and known to us. That is what a
-simulated annotator is good for. With real annotators one can never check
-whether the reward model learned their preferences or something that
-correlates with them, and whether the policy got better by their standard or
-only by the reward model's. Here both can be measured, and the results below
-do.
+simulated annotator is good for. With real annotators two questions can never
+be checked fully. Did the reward model learn their preferences, or something
+that goes along with them? Did the policy, the model being trained, get better
+by their standard, or only by the reward model's? Here both can be measured,
+and the results below do so.
 
 `scripts/label_preferences.py` asks you instead: it shows two stories and
 takes a keypress. The file it writes has the same format, and the rest of the
@@ -67,30 +70,31 @@ mean taste of a story: +0.227; the annotator picked the story of higher taste in
 
 The prompts are those of the words task, and the stories come from the
 fine-tuned model of stage 6, two per prompt. In 18% of the comparisons the
-annotator picked the story they like less by their own taste. Real preference
-data is at least this noisy, and the method has to work regardless.
+annotator picked the story it likes less by its own taste. Real comparisons
+are noisy too: the people who made the training data of InstructGPT agreed
+with each other on about 73% of them (Ouyang et al., 2022).
 
 ## The reward model
 
-A comparison says which of two replies is better. Training needs more: a
-score for any reply, including ones nobody has compared. The reward model
-provides it by generalizing from the comparisons.
+A comparison says which of two replies is better. Training needs a score for
+any reply, including ones nobody has compared. The reward model learns from
+the comparisons to give such a score.
 
 It is the transformer of stage 2 with a different last layer. It reads the
-conversation, takes the vector of the final token, and maps it to one number.
-It starts from the weights of the fine-tuned story model, which already
-knows what a story is. `RewardModel` is a dozen lines.
+conversation, takes the vector of the final token, and maps it to one number,
+the reward. It starts from the weights of the fine-tuned story model, which
+already knows what a story is. `RewardModel` is a dozen lines.
 
-The loss is the Bradley-Terry model again, now read the other way. If the
-annotator preferred reply `a` over `b`, the reward model should give `a` the
-higher reward:
+The loss is the Bradley-Terry model again. If the annotator preferred reply
+`a` over `b`, the reward model should give `a` the higher reward:
 
 ```python
 loss = -log(sigmoid(reward(a) - reward(b)))
 ```
 
-Only differences of rewards enter the loss, so the scale has no meaning by
-itself: reward 3 is not "good", it is better than reward 2.
+Only differences of rewards enter the loss, so a single reward means nothing
+by itself. A reply with reward 3 is better than one with reward 2, and neither
+has to be good.
 
 ```sh
 uv run scripts/train_reward.py
@@ -111,33 +115,36 @@ lines, are saved in `runs/rlhf/reward-epochs.json`.)
 ![Reward against hidden taste for held-out stories, and agreement by number of comparisons](figures/rlhf-reward.svg)
 
 On 500 held-out comparisons the reward model agrees with the annotator's
-choice 77% of the time. That sounds mediocre until one recalls that the
-annotator agrees with their own taste only 82% of the time: a model cannot
-predict noise. Against the taste itself, with the noise removed, it is right
-in 84% of pairs. It learned a function it was never shown, from
-3,500 noisy yes-or-no answers, and that is the first thing a simulated
-annotator lets us say.
+choice 77% of the time. The annotator agrees with its own taste only 82% of
+the time, and no model can predict that noise. Compared with the taste itself,
+the reward model is right in 84% of pairs. So from 3,500 noisy choices it
+learned most of a function that it was never shown.
 
-Two more things are visible. The curve on the right has not flattened: 250
-comparisons give 68%, 1,000 give 75%, 3,500 give 84%, and more would
-give more. And the reward model overfits quickly: a third pass over the
-comparisons raises the held-out loss from 0.49 to 0.65 and a fourth to 0.92.
-So `train_reward.py` keeps the weights of the best epoch. The comparisons that
-choose the epoch are the ones the numbers above are reported on, which
-flatters them slightly.
+The figure and the output show two more things. The curve on the right has not
+flattened: 250 comparisons give 68%, 1,000 give 75% and 3,500 give 84%, so
+more would probably give more. And the reward model soon starts to learn the
+training comparisons by heart, which is called overfitting. A third pass over
+them raises the held-out loss from 0.49 to 0.65 and a fourth to 0.92. So
+`train_reward.py` keeps the weights of the best epoch. The comparisons that
+choose the epoch are the ones the numbers above are reported on, which makes
+those numbers slightly too good.
 
-## Using the reward model, three ways
+## Three ways to better stories
 
 ### Rejection sampling
 
-The simplest use needs no training. Write several stories, score them, keep
-the best.
+The simplest way needs no training: write several stories, score them with the
+reward model, and keep the best. It is called rejection sampling, or best of
+n.
 
 ```sh
 uv run scripts/best_of_n.py
 ```
 
 ![Mean taste of the kept story, by the number of stories written](figures/rlhf-best-of-n.svg)
+
+Each row is a number of stories written per prompt, with the mean taste of the
+story that is kept:
 
 | Stories written | The reward model picks | The annotator would pick |
 |---|---|---|
@@ -147,42 +154,45 @@ uv run scripts/best_of_n.py
 | 8 | +1.08 | +1.19 |
 | 16 | +1.21 | +1.32 |
 
-A story of the fine-tuned model has a taste of +0.22 on average over all
-4,800 written here, and +0.23 for the first of each prompt, the table's
-first row. The favorite of the reward model among eight has +1.08, and the
-annotator choosing among the same eight by their own taste would get +1.19.
-The reward model captures most of what there is to gain.
+A story of the fine-tuned model has a taste of +0.22 on average over all 4,800
+written here, and +0.23 for the first of each prompt, the table's first row.
+The reward model's favorite among eight has +1.08. The annotator, choosing
+among the same eight by its own taste, would get +1.19. So the reward model
+captures most of what there is to gain.
 
-The price is in the first column: eight stories written for every one that
-is used.
+The price is in the first column: for a taste of +1.08, eight stories are
+written for every one that is used.
 
 ### Policy gradient
 
-Rejection sampling pays at every request. The alternative is to change the
-model so that it writes the better story the first time. The plainest way
-to do that is to fine-tune on the stories that were selected. The side topic
-[9a](09a-self-training.md) does it, with a program as the judge. This stage
-goes on with the policy gradient.
+Rejection sampling pays this price at every request. The alternative is to
+change the model so that it writes the better story the first time. The
+plainest way to do that is to fine-tune on the stories that were selected. The
+side topic [9a](09a-self-training.md) does it, with a program as the judge.
+This stage goes on with the policy gradient.
 
-The language model is a *policy*: the text so far is the state, the next
-token is the action. `minllm/rl.py` holds the loop. Let the model write, score
-what it wrote, and raise the probability of the tokens of well-scored
-stories:
+In the terms of reinforcement learning the language model is a *policy*: the
+text so far is the state, and the next token is the action. `minllm/rl.py`
+holds the loop. The model writes, its stories are scored, and the tokens of
+well-scored stories are made more likely:
 
 ```python
 loss = -mean(advantage * log p(token))
 ```
 
 The *advantage* of a story is its reward minus the average reward of the
-batch: positive for stories that did better than usual, negative for the
-rest. The gradient of this loss is the policy gradient, and this plain form of
-it is called REINFORCE.
+batch. It is positive for stories that did better than usual and negative for
+the rest. The code also divides it by the standard deviation of the batch, so
+that the size of a step does not depend on the scale of the rewards. The
+gradient of this loss is the policy gradient, and this plain form of it is
+called REINFORCE.
 
 REINFORCE takes one step per batch of stories, and writing stories is the
 expensive part. Proximal policy optimization (PPO) takes several. After the
-first step the stories no longer come from the current model, and PPO corrects
-for that with the ratio of the new to the old probability of each token. It
-also clips that ratio, so that one batch cannot move the model far:
+first step the stories no longer come from the current model. PPO corrects for
+that with the ratio of the new to the old probability of each token. It also
+clips that ratio, which means it cuts off values outside a range, so that one
+batch cannot move the model far:
 
 ```python
 ratio = exp(log p(token) - log p_old(token))
@@ -193,11 +203,11 @@ loss = -mean(min(ratio * advantage, clip(ratio, 0.8, 1.2) * advantage))
 gradient equals REINFORCE's, and a token that has already moved past the clip
 gets no further push.
 
-One term is added, and it is the one that makes RLHF work. The reward model
-is a small network trained on a few thousand comparisons, and it is wrong in
-places. A policy optimized hard enough will find those places. So the policy
-is held near the model it started from, with a penalty on the KL divergence
-between the two:
+One more term is needed. The reward model is a small network trained on a few
+thousand comparisons, and it is wrong in places. A policy that is optimized
+hard enough finds those places. So the policy is held near the model it
+started from. The loss gets a penalty on the KL divergence between the two, a
+measure of how much their probabilities for the next token differ:
 
 ```python
 loss = policy_loss + kl_coef * KL(policy || starting model)
@@ -208,40 +218,41 @@ uv run scripts/ppo.py                                # with the penalty
 uv run scripts/ppo.py --kl 0 --out out/ppo-no-kl     # without
 ```
 
-60 iterations of 128 stories, three passes over each batch, 7 minutes per run.
+Each run has 60 iterations of 128 stories, with three passes over each batch,
+and takes 7 minutes.
 
 ![Reward, taste, KL divergence and story length over training, with and without the KL penalty](figures/rlhf-ppo.svg)
 
 With the penalty, the reward climbs and the annotator's taste climbs with it,
-from +0.21 to +1.27: better than keeping the best of 16, from a model that
-writes one story. The taste is never shown to training. It rises because the
+from +0.21 to +1.27. That is better than keeping the best of 16, and the model
+writes only one story. Training never sees the taste. It rises because the
 reward model learned it well enough to stand in for it.
 
-Without the penalty, reward and taste rise a little higher still. A plot of
-the reward alone would call that the better run. The other panels disagree.
-The policy has moved six times as far from where it started and is still
-moving, and its stories are getting shorter, which the taste rewards. What
-this did to the stories is measured in the last section of this note.
+Without the penalty, reward and taste are a little higher for most of the run.
+A plot of the reward alone would call that the better run. The other panels
+disagree. At the end the policy has moved six times as far from where it
+started and is still moving away, and its stories are shorter, which the taste
+rewards. The last section of this note measures what this did to the stories.
 
-PPO in general also trains a second network, a value function that predicts
-the reward to come from every state, and uses it in place of the batch
-average. That matters when rewards arrive at different times. Here every
-story gets one reward at its end, and the batch average does the job. The
+PPO usually trains a second network as well, a value function. It predicts
+from every state how much reward is still to come, and its prediction replaces
+the batch average. That matters when rewards arrive at different times. Here
+every story gets one reward at its end, and the batch average is enough. The
 book's chapter on policy gradients has the full form.
 
 ### Direct preference optimization
 
-DPO skips the reward model and the sampling. It trains the policy on the
-comparisons themselves, and asks that the preferred reply gain more
-probability, relative to the starting model, than the other one:
+Direct preference optimization (DPO) skips the reward model and the sampling.
+It trains the policy on the comparisons themselves. The preferred reply should
+gain more probability, relative to the starting model, than the other one:
 
 ```python
 gain(reply) = log p(reply) - log p_start(reply)
 loss = -log(sigmoid(beta * (gain(preferred) - gain(other))))
 ```
 
-The starting model appears here too, in the same role as in PPO's penalty.
-DPO is a fine-tuning loop with a different loss, and one pass over the 3,500
+The starting model has the same role here as in PPO's penalty. DPO is a
+fine-tuning loop with a different loss, and one pass over the 3,500
 comparisons takes 1.3 minutes.
 
 ```sh
@@ -253,16 +264,18 @@ step    1 | loss 0.6931 | preferred reply gained more in 50% of pairs
 step  100 | loss 0.6154 | preferred reply gained more in 69% of pairs
 ```
 
-Its stories have a taste of +1.06.
+The lines are shortened: the script also prints how much each of the two
+replies gained. The stories of the trained model have a taste of +1.06.
 
 ## Which one?
 
 The taste is not the whole result. Three more things were measured on 1,000
-stories sampled from each model, by `scripts/analyze_stories.py`: whether the
-stories still use the words they were asked for, how varied they are, and
-their *strangeness*, the loss that the pretrained story model of stage 3
-assigns to them. That model never saw any of this training, so stories that
-have stopped reading like stories surprise it.
+stories sampled from each model, by `scripts/analyze_stories.py`. The first is
+whether the stories still use the words they were asked for. The second is how
+varied they are. The third is their *strangeness*, the loss that the
+pretrained story model of stage 3 assigns to them. That model was not trained
+on any of this, so stories that no longer read like stories get a high loss
+from it.
 
 ```sh
 for m in sft-words ppo ppo-no-kl dpo; do uv run scripts/evaluate.py --model out/$m --task taste --temperature 1; done   # 1,000 stories each
@@ -271,6 +284,9 @@ uv run scripts/analyze_stories.py
 
 ![Taste, requested words used and strangeness of the stories of each model](figures/rlhf-comparison.svg)
 
+Each row is one model. The last column is the share of its stories that begin
+with its most common first six words, so a lower number means more variety.
+
 | | Taste | Requested words used | Strangeness | Stories with the same first six words |
 |---|---|---|---|---|
 | Fine-tuned, the start | +0.21 | 25% | 1.55 | 47% |
@@ -278,40 +294,40 @@ uv run scripts/analyze_stories.py
 | PPO without KL | +1.35 | 5% | 2.99 | 54% |
 | DPO | +1.06 | 21% | 1.53 | 28% |
 
-**PPO without the penalty wins on taste and loses everything else.** It uses
-5% of the requested words, where the model it started from used 25%: the
-instruction is gone. More than half of its stories begin "One day, a girl
-named Lily". And the pretrained model finds them nearly twice as strange. One
-of them:
+**PPO without the penalty wins on taste and loses on everything else
+measured.** It uses 5% of the requested words, where the model it started from
+used 25%, so it no longer follows the instruction. More than half of its
+stories begin "One day, a girl named Lily". And the pretrained model finds
+them nearly twice as strange. One of them begins:
 
 > One day, a girl named Lily found a deaf dog named Max. Lily and Max are
 > friends." asked Lily, "Max, can I see your toy?" Lily said, "Yes, let's go
-> find Max." As Lily and Max walked, she talked they could hear foot whistle!
+> find Max." As Lily and Max walked, she talked they could hear foot whistle! […]
 
-It has dialogue, it is short, it ends happily, and so it scores the maximum. The
-annotator's taste, as written in `preferences.py`, does not ask for sense, and
-a policy optimized against a measure delivers the measure. A real annotator
-would have marked these stories down. They would do so in the next round of
-comparisons, after the damage was done.
+The story has dialogue, it is short, and it ends with the two of them "very
+happy", so it gets the highest score. The annotator's taste, as written in
+`preferences.py`, does not ask for sense, and training optimizes only what is
+measured. A real annotator would mark these stories down, but only in the next
+round of comparisons, after the damage is done.
 
-**The KL penalty is what prevents this.** It is not there to protect the
-reward. It protects everything the reward does not mention: grammar, variety,
-the instruction. With it, PPO gets nearly the same taste, and the stories
-change little: they use somewhat fewer of the requested words and read
-slightly stranger.
+**The KL penalty prevents this.** It protects what the reward does not
+mention: grammar, variety, the instruction. With it, PPO gets nearly the same
+taste, and the stories change little. They use somewhat fewer of the requested
+words and read slightly stranger.
 
 **DPO gets most of the gain for a fraction of the cost.** It needs no reward
-model and no sampling, runs in a minute, and leaves the stories as story-like
-as before, and more varied. Its gain is smaller. That trade is one reason it
-became the common choice for preference tuning.
+model and no sampling, and runs in little more than a minute. Its stories read
+as much like stories as before, and are more varied. Its gain in taste is
+smaller. The low cost is one reason why DPO became a common choice for
+preference tuning.
 
-**Rejection sampling changes no weights**, which makes it the safest of the
-four, and the only one that costs more at every request.
+**Rejection sampling changes no weights.** So it cannot damage the model, but
+it is the only one of these methods that costs more at every request.
 
-One caveat applies to the whole stage. The taste here is a short program, so
+One limit applies to the whole stage. The taste here is a short program, so
 "better by the annotator's standard" could be measured exactly. Outside a
-simulation it cannot. All one has is the reward model's opinion, and the
-no-penalty run shows how much that opinion alone is worth.
+simulation only the reward model's score is available. The run without the
+penalty shows that this score alone is not enough.
 
 ## Exercises
 
@@ -323,8 +339,8 @@ no-penalty run shows how much that opinion alone is worth.
    that fails in a different way?
 3. Run PPO without the penalty for 200 iterations instead of 60. Does the
    taste keep rising? Does the strangeness?
-4. Raise the annotator's noise in `preferences.prefer` until they agree with
-   their own taste in only 65% of comparisons. How many comparisons does the
+4. Raise the annotator's noise in `preferences.prefer` until it agrees with
+   its own taste in only 65% of comparisons. How many comparisons does the
    reward model need now?
 5. Change `--beta` in DPO to 0.01 and to 1. Which one moves the policy
    further, and what happens to the strangeness of its stories?
@@ -334,19 +350,21 @@ no-penalty run shows how much that opinion alone is worth.
 
 ## In practice
 
-RLHF as described, with a reward model and PPO, trained the first generation
-of chat models. It is expensive to get right: preference data has to be
-bought, the reward model drifts out of date as the policy improves, and PPO
-has many settings that matter. DPO and its relatives replaced it wherever
-comparisons can be collected once and reused, and `trl` provides it as
-`DPOTrainer`. Reward models remain in use, as judges that filter or rank
-data and replies, and as the reward of a round of reinforcement learning
-after DPO: Qwen2.5's chat models, the family of stage 5's model, were
-post-trained that way (Qwen Team, 2024). The side topic
-[8a](08a-safety.md) measures one thing this post-training put into stage
-5's model, its refusals, and what fine-tuning does to them. The side topic
-[8b](08b-dpo.md) runs DPO on the 0.5B model, with a program comparing its
-replies to math problems, beside the reinforcement learning of stage 9.
+RLHF with a reward model and PPO, as described here, trained the first
+generation of chat models. It is expensive to get right. Preference data has
+to be bought, the reward model goes out of date as the policy improves, and
+PPO has many settings that matter. DPO and similar methods are widely used
+where comparisons can be collected once and reused, and `trl` provides DPO as
+`DPOTrainer`.
+
+Reward models remain in use. They filter or rank data and replies, and they
+give the reward for a round of reinforcement learning after DPO. Qwen2.5's
+chat models, the family of stage 5's model, were post-trained that way (Qwen
+Team, 2024). The side topic [8a](08a-safety.md) measures one thing that this
+training after pretraining put into stage 5's model: its refusals. It also
+measures what fine-tuning does to them. The side topic [8b](08b-dpo.md) runs
+DPO on the 0.5B model, with a program comparing its replies to math problems,
+beside the reinforcement learning of stage 9.
 
 Where a program can check the answer, none of this is needed. That is the
 next stage.

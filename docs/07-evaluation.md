@@ -7,21 +7,23 @@ Tests: [`tests/test_evaluate.py`](../tests/test_evaluate.py),
 [`tests/test_tasks.py`](../tests/test_tasks.py) ·
 Results: [`runs/eval/`](../runs/eval/)
 
-Every stage so far was judged by a loss. A loss says how well the model
-predicts text, and nobody wants a model for that. What is wanted is that the
-story uses the words and that the answer to the math problem is right. This
-stage measures those directly, and everything after it is judged by these
-measurements. Reinforcement learning goes one step further and trains on
-them.
+Fine-tuning in stage 6 lowered the loss of the 0.5B model on GSM8K from 0.83
+to 0.59. Asked the test problems, the fine-tuned model solves 36.6% of them,
+and the published model solves 46.8%. A loss says how well a model predicts
+text. What is wanted is that the story uses the words and that the answer to
+the math problem is right. This stage measures those directly, and everything
+after it is judged by these measurements. Reinforcement learning also trains
+on them.
 
 ## What an evaluation consists of
 
 1. **Examples the model has not been trained on.** For GSM8K the test split
    of 1,319 problems, which fine-tuning never touched. For the words task,
    prompts built from held-out stories.
-2. **A reply to each**, generated greedily by default. Greedy decoding has no
-   randomness, so no seed changes the score. On a GPU the batches still can,
-   a little, as the section on comparing two models shows.
+2. **A reply to each**, generated greedily by default, that is, always with
+   the likeliest next token. Greedy decoding has no randomness, so no seed
+   changes the score. On a GPU the grouping into batches still can, a little,
+   as the section on comparing two models shows.
 3. **A scoring function.** A program that reads a reply and returns a number.
 4. **An average, and how far to trust it.**
 
@@ -32,10 +34,10 @@ them.
 
 They are short, and each contains decisions.
 
-`tasks.words_score` returns the fraction of the requested words that appear
-in the story. A word counts only whole: *gardener* does not satisfy
-*garden*. This is strict, and a deliberate choice: the training stories
-contain the requested words exactly, so the task as taught is exact.
+`tasks.words_score` returns the fraction of the requested words that appear in
+the story. A word counts only whole: *gardener* does not satisfy *garden*.
+This is strict on purpose, because the training stories contain the requested
+words exactly.
 
 `tasks.gsm8k_score` compares numbers. The model was asked to end with
 `#### <number>`, and the number after the last `####` is its answer. A model
@@ -43,21 +45,25 @@ that was never fine-tuned often ignores that format, so if there is no
 `####`, the last number in the reply counts. Commas, a dollar sign and a
 trailing period are dropped before comparing.
 
-The second rule matters more than it looks, and so does a setting that is not
-even part of the scoring function: how long a reply may get. The results
-below show both.
+The rule about the last number matters more than it looks. So does a setting
+outside the scoring function: how long a reply may get. The results below show
+both.
 
 ## How sure is a score?
 
-The test examples are a sample of all the problems one could ask. A score on
-them is an estimate, and it comes with an error:
+The test examples are a sample of all the problems one could ask, so a score
+on them is an estimate. The standard error says how large its error typically
+is. The 95% interval is a range around the score. If many such samples were
+drawn, about 95 of 100 of their intervals would contain the score on all the
+problems.
 
 ```
 standard error = standard deviation of the scores / sqrt(number of examples)
 95% interval   = mean ± 1.96 standard errors
 ```
 
-For a score near 50%, this is what the number of examples buys:
+For a score near 50%, each row gives the interval that a number of examples
+buys:
 
 | Examples | 95% interval |
 |---|---|
@@ -66,23 +72,23 @@ For a score near 50%, this is what the number of examples buys:
 | 1,319 | ± 2.7 points |
 | 5,000 | ± 1.4 points |
 
-Halving the interval takes four times the examples. A gain of two points,
-which is a good result for a new training method, is invisible on 500
-examples. Gains of that size are reported often, and on small benchmarks they
-are inside this interval.
+Halving the interval takes four times the examples. A new training method that
+gains two points is worth having, but one score on 500 examples cannot show
+that gain: the interval is wider than two points.
 
 ## Comparing two models
 
-There is a much sharper tool when two models are scored on the same examples.
-Most of the uncertainty above comes from which examples were drawn: some are
+Two models scored on the same examples can be compared much more precisely.
+Most of the uncertainty above comes from which examples were drawn. Some are
 easy, some are hard, and both models share that luck. Looking at the
 difference per example removes it.
 
-`evaluate.paired_difference` resamples the examples with replacement 2,000
-times and records how the mean difference varies, which is the bootstrap. In
-`test_paired_difference`, two models that differ on a single example out of
-200 have separate intervals of ± 7 points each, which says nothing, and a
-paired interval of about a point.
+`evaluate.paired_difference` draws a new set of the same size from the
+examples, with repeats allowed. It does so 2,000 times and records how the
+mean difference varies. This method is called the bootstrap. In
+`test_paired_difference`, two models differ on a single example out of 200.
+Their separate intervals are ± 7 points each, which says nothing, and the
+paired interval is about a point.
 
 ```sh
 uv run scripts/evaluate.py --compare runs/eval/gsm8k-sft-gsm8k-lora.json runs/eval/gsm8k-sft-gsm8k.json
@@ -95,24 +101,27 @@ difference -2.1%, 95% interval -4.6% to +0.3%: within noise
 ```
 
 The two ways of fine-tuning from stage 6 differ by two points, and the
-interval of that difference includes zero. On 1,319 problems they cannot be
-told apart.
+interval of that difference includes zero. These 1,319 problems do not show
+which one is better.
 
-**The interval does not cover the arithmetic.** It measures one thing:
-which problems happened to be drawn. On this laptop's GPU, in 16-bit
-floats, a greedy reply also depends on the batch it was generated in.
-Batched otherwise, the same sums are added in another order, and at a near
-tie between two tokens that can tip the choice. The published model, run
-greedily twice on the first 500 test problems in different batches, solved
-48.6% of them once and 46.6% the other time, and the two runs disagreed on
-46 problems; a model with long replies disagreed with itself on 125 of the
-500 ([9c](09c-reasoning.md)). In [4b](04b-speculative.md) the shape of a
-pass does the same, and 32-bit floats or the CPU do not. So a difference of
-a point or two is not settled by its interval alone.
+**The interval does not cover the arithmetic.** It measures one thing: which
+problems happened to be drawn. On this laptop's GPU, in 16-bit floats, a
+greedy reply also depends on the batch it was generated in. In another batch
+the same numbers are added in another order and rounded differently. Where two
+tokens are almost equally likely, that can change which one is chosen. The
+published model was run greedily twice on the first 500 test problems, in
+different batches. It solved 48.6% of them once and 46.6% the other time, and
+the two runs disagreed on 46 problems. A model with long replies disagreed
+with itself on 125 of the 500 ([9c](09c-reasoning.md)). In
+[4b](04b-speculative.md) the shape of a pass has the same effect, and it
+disappears with 32-bit floats or on the CPU. So the interval alone does not
+settle a difference of a point or two.
 
 ## Results
 
 ![Scores of the base and fine-tuned models on both tasks](figures/evaluation-scores.svg)
+
+Each row is one model's score on one task:
 
 | Task | Model | Score | 95% interval |
 |---|---|---|---|
@@ -122,19 +131,19 @@ a point or two is not settled by its interval alone.
 | | fine-tuned through LoRA | 36.6% | ± 2.6 |
 | | fine-tuned, every weight | 34.5% | ± 2.6 |
 
-**On the words task, fine-tuning did what it was meant to do.** The model
-uses 39.6% of the requested words where the base model used 6.5%, a
-difference of 33.1 points with an interval of 30.4 to 35.7.
+**On the words task, fine-tuning did what it was meant to do.** The model uses
+39.6% of the requested words where the base model used 6.5%. The difference is
+33.1 points, with an interval of 30.4 to 35.7.
 
 **On GSM8K, fine-tuning made the model worse.** It solves 36.6% of the test
-problems where the published model solves 46.8%: 10.2 points lost, with an
-interval of 7.2 to 13.0. This is the same fine-tuning whose held-out loss
-fell from 0.83 to 0.59 in stage 6.
+problems where the published model solves 46.8%. That is a loss of 10.2
+points, with an interval of 7.2 to 13.0, from the same fine-tuning that
+lowered the held-out loss.
 
-Both facts are true, and the replies show how. This is the first test
-problem: Janet's ducks lay 16 eggs a day, she eats three, bakes with four and
-sells the rest at $2 each. The published model ends its answer like this,
-with its LaTeX markup written out:
+The replies show how both can be true. In the first test problem Janet's ducks
+lay 16 eggs a day. She eats three, bakes with four and sells the rest at $2
+each. The published model ends its answer like this, with its LaTeX markup
+written out:
 
 > 4. **Calculate the total revenue from selling the eggs:**
 >    - Janet sells each egg for $2.
@@ -150,18 +159,19 @@ And this is the whole answer of the fine-tuned model:
 > Then multiply the number of eggs she sells by the price per egg to find her daily earnings: 95 eggs/week * $2/egg = $190/week\
 > #### 190
 
-The published model reasons at length, 920 characters for a typical reply.
-The fine-tuned one has learned to write like GSM8K's reference solutions, 211
-characters and a `####` line in 99% of replies. That is what the loss
-rewarded, since the loss measures how well the model predicts those
-references. The references are terse, and a small model taught to be terse
-skips the steps it needed. The loss went down because the imitation got
-better, and the imitation was of the wrong thing.
+The published model reasons at length, 920 characters for a typical reply. The
+fine-tuned one has learned to write like GSM8K's reference solutions, in 211
+characters and with a `####` line in 99% of its replies. The loss rewarded
+exactly that, since it measures how well the model predicts those references.
+The references are short, and a small model that writes as briefly probably
+leaves out steps it needed. The loss fell because the model imitated the
+references better, which did not make it solve more problems.
 
-## One set of replies, three verdicts
+## Two models, three verdicts
 
-The same replies support three different conclusions, depending on two
-choices in the evaluation.
+The same two models support three different conclusions, depending on two
+choices in the evaluation. Each row is one combination of a scoring rule and a
+limit on the length of a reply:
 
 | | Published model | Fine-tuned (LoRA) | Verdict on fine-tuning |
 |---|---|---|---|
@@ -170,22 +180,21 @@ choices in the evaluation.
 | Lenient, replies up to 512 tokens | 46.8% | 36.6% | cost 10 points |
 
 The strict rule gives the published model 1%, because it writes `####` in 3%
-of its replies. Under that rule fine-tuning appears to have taught a model
-that could do no arithmetic to solve a third of the problems. What it taught
-was a format.
+of its replies. By that rule fine-tuning seems to turn a model that solves
+almost nothing into one that solves a third of the problems. What it really
+taught was the format.
 
 The token limit was a mistake found along the way. The first version of this
 evaluation allowed 320 new tokens, a number chosen by looking at fine-tuned
-replies. That cut off 460 of the published model's 1,319 replies before they
-reached their answer, and it went unnoticed until the script was made to
+replies. That cut off 460 of the published model's 1,319 replies, many before
+they reached their answer. It went unnoticed until the script was made to
 count them. With 512 tokens, 55 are cut off and the score is 5.3 points
 higher. The authors of the model report 49.6, with a setup of their own.
 
-None of the numbers in the table is wrong. Each answers a different
-question, and only the last row answers the one that was meant. `evaluate.py`
-now prints the number of cut-off replies with every score and saves all
-replies to `out/eval/`, because the way to find such things is to read what
-the model wrote.
+None of the numbers in the table is wrong. Each answers a different question,
+and only the last row answers the one that was meant. `evaluate.py` now prints
+the number of cut-off replies with every score. It also saves all replies to
+`out/eval/`, because reading them is how such mistakes are found.
 
 ## Run it
 
@@ -201,8 +210,8 @@ uv run scripts/analyze_replies.py                   # how long the replies are, 
 ```
 
 Each run writes its scores and ten of its replies to `runs/eval/`, and all of
-its replies to `out/eval/`. Read them. A score says how often, and only the
-replies say why.
+its replies to `out/eval/`. Read them: a score says how often a model is
+right, and the replies can say why.
 
 ## Exercises
 
@@ -224,19 +233,20 @@ replies say why.
 
 ## In practice
 
-`lm-evaluation-harness` implements several hundred benchmarks behind one
-interface, and Inspect does the same for evaluations that involve tools and
-several turns. The parts are the ones of this stage: a dataset, a prompt
-format, a generation setting and a scorer.
+`lm-evaluation-harness` runs more than 60 benchmarks, with hundreds of
+subtasks, behind one interface. Inspect, from the UK AI Security Institute, is
+made for evaluations that involve tools and several turns. The parts are the
+ones of this stage: a dataset, a prompt format, a generation setting and a
+scorer.
 
 The difficulties are the ones of this stage too. Scores depend on the prompt
-wording and on the answer extraction, often by more than the difference
-between two models, so numbers from different papers are rarely comparable.
-Test sets leak into training data once they are public. And intervals are
-seldom reported at all. The side topic [7a](07a-multiple-choice.md)
-measures how much the way of asking moves a multiple-choice score, and
-[7b](07b-judge.md) measures a language model as the judge of replies that
-no program can score.
+wording and on how the answer is read out of the reply, often by more than the
+difference between two models. So numbers from different papers are rarely
+comparable. Test sets that are public can leak into training data. And
+intervals are seldom reported. The side topic [7a](07a-multiple-choice.md)
+measures how much the way of asking moves a multiple-choice score. The side
+topic [7b](07b-judge.md) measures a language model as the judge of replies
+that no program can score.
 
 ## References
 
@@ -244,5 +254,5 @@ no program can score.
 - Efron (1979), [Bootstrap Methods: Another Look at the Jackknife](https://doi.org/10.1214/aos/1176344552), The Annals of Statistics 7(1). The bootstrap: how much an estimate varies, found by resampling the data it was computed from.
 - Koehn (2004), [Statistical Significance Tests for Machine Translation Evaluation](https://aclanthology.org/W04-3250/), EMNLP. The paired bootstrap for comparing two systems on the same test set.
 - Miller (2024), [Adding Error Bars to Evals: A Statistical Approach to Language Model Evaluations](https://arxiv.org/abs/2411.00640). Standard errors, paired differences and sample sizes for evaluations of language models.
-- Biderman et al. (2024), [Lessons from the Trenches on Reproducible Evaluation of Language Models](https://arxiv.org/abs/2405.14782). What makes evaluations of language models hard to reproduce, by the authors of the evaluation harness that most papers use.
-- EleutherAI, [lm-evaluation-harness](https://github.com/EleutherAI/lm-evaluation-harness). That harness.
+- Biderman et al. (2024), [Lessons from the Trenches on Reproducible Evaluation of Language Models](https://arxiv.org/abs/2405.14782). What makes evaluations of language models hard to reproduce, by the authors of `lm-evaluation-harness`.
+- EleutherAI, [lm-evaluation-harness](https://github.com/EleutherAI/lm-evaluation-harness). An evaluation harness: a program that runs many benchmarks in one way.
