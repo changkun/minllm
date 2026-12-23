@@ -3,8 +3,8 @@ A decoder-only transformer, in the style of Llama and Qwen.
 
     token ids -> embedding -> N x [attention, MLP] -> norm -> logits over the vocabulary
 
-Compared to GPT-2 (and nanoGPT), the block uses the four changes that every
-recent open model has adopted:
+Compared to GPT-2 (and nanoGPT), the block uses the four changes that most
+recent open models have adopted:
 
     RMSNorm      instead of LayerNorm
     RoPE         instead of learned position embeddings
