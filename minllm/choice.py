@@ -7,7 +7,7 @@ model gives every continuation a probability. Which of the four it finds
 likeliest takes one forward pass to see. Nothing is sampled, no reply has to
 be parsed, and no limit on a reply's length can cut the answer off. This is
 how evaluation harnesses score MMLU and most other multiple-choice
-benchmarks. The log-probability of a continuation is the number that stage 9
+benchmarks. The log-probability of a continuation is the number that stage 8
 computed to train on; here it is only read. See docs/07a-multiple-choice.md.
 """
 
