@@ -44,7 +44,7 @@ LANG = args.lang  # a name of its own: some figures below call their own setting
 # fixed order. Each has a light and a dark value.
 LIGHT = dict(surface="#fcfcfb", ink="#0b0b0b", ink2="#52514e", muted="#898781", grid="#e1e0d9", axis="#c3c2b7")
 LIGHT |= dict(s1="#2a78d6", s2="#eb6834", s3="#1baf7a")
-DARK = dict(surface="#1a1a19", ink="#f0efec", ink2="#c3c2b7", muted="#898781", grid="#2c2c2a", axis="#383835")
+DARK = dict(surface="#1a1a19", ink="#f0efec", ink2="#c3c2b7", muted="#898781", grid="#2c2c2a", axis="#55544f")
 DARK |= dict(s1="#3987e5", s2="#d95926", s3="#199e70")
 
 
@@ -69,10 +69,14 @@ def n(value):
 def text_width(s, size):
     """The width of a string as a figure prints it, in the language of the set."""
     s = tr(s)
-    wide = sum(unicodedata.east_asian_width(c) in "WF" for c in s)
-    if not wide:
-        return len(s) * size * 0.56  # close enough for a system sans
-    return (len(s) - wide) * size * 0.56 + wide * size  # a Han character, or a full-width mark, fills its em
+    return size * sum(1 if unicodedata.east_asian_width(c) in "WF" else CHARACTER.get(c, 0.68 if c.isupper() else 0.56) for c in s)
+
+
+# The widths of the characters of a system sans that are far from the mean of their kind, in ems.
+# A Han character, or a full-width mark, fills its em.
+CHARACTER = {c: 0.27 for c in " .,:;'|!iIl"} | {c: 0.36 for c in "()[]-/fjrt"} | {c: 0.86 for c in "mwMW%"} | {c: 0.62 for c in "0123456789+±×"}
+
+RIM = ' stroke-width="4" stroke-linejoin="round" paint-order="stroke"'
 
 
 class Verbatim(str):
@@ -128,12 +132,16 @@ class Figure:
     def point(self, x, y, fill, r=2, opacity=0.35):
         self.parts.append(f'<circle class="f-{fill}" cx="{n(x)}" cy="{n(y)}" r="{r}" fill-opacity="{opacity}"/>')
 
-    def text(self, x, y, s, size=12, fill="ink2", anchor="start", weight=400, rotate=None):
+    def text(self, x, y, s, size=12, fill="ink2", anchor="start", weight=400, rotate=None, rim=False):
+        """With a rim, the string has a border in the color of the ground, so that a line behind it does not strike it through."""
         s = tr(s)
+        if not s:
+            return
         extra = f' transform="rotate({rotate} {n(x)} {n(y)})"' if rotate else ""
         extra += f' font-weight="{weight}"' if weight != 400 else ""
         self.parts.append(
-            f'<text class="f-{fill}" x="{n(x)}" y="{n(y)}" font-size="{size}" text-anchor="{anchor}"{extra}>{escape(s)}</text>'
+            f'<text class="f-{fill}{" s-surface" if rim else ""}" x="{n(x)}" y="{n(y)}" font-size="{size}" text-anchor="{anchor}"{extra}'
+            f'{RIM if rim else ""}>{escape(s)}</text>'
         )
 
     def arrow(self, points, stroke="muted"):
@@ -220,7 +228,7 @@ class Axes:
             self.fig.dot(self.x(a), self.y(b), color, r)
 
     def label(self, x, y, s, dx=8, dy=4, anchor="start", fill="ink2"):
-        self.fig.text(self.x(x) + dx, self.y(y) + dy, s, anchor=anchor, fill=fill)
+        self.fig.text(self.x(x) + dx, self.y(y) + dy, s, anchor=anchor, fill=fill, rim=True)
 
 
 def nice_ticks(lo, hi, count=3):
@@ -265,14 +273,14 @@ def tokenizer_vocab():
     left.label(vocab[-1], ys[-1], f"{ys[-1]:.2f}", dx=0, dy=-12, anchor="middle")
 
     right = Axes(fig, 420, 108, 270, 150, (400, 21000), (1, 100000), xlog=True, ylog=True)
-    right.title("Occurrences of the rarest token in training")
+    right.title("Occurrences of the token learned last")
     right.yticks([1, 10, 100, 1000, 10000, 100000], lambda t: f"{t:,}")
     right.xticks(vocab, lambda t: f"{t:,}", "vocabulary size")
     ys = [s["last_merge_count"] for s in sizes]
     right.line(vocab, ys, "s1")
     right.dots(vocab, ys, "s1")
     right.label(vocab[chosen], ys[chosen], f"{ys[chosen]:,}", dx=10, dy=-6, fill="ink")
-    right.label(vocab[0], ys[0], f"{ys[0]:,}", dx=10, dy=4)
+    right.label(vocab[0], ys[0], f"{ys[0]:,}", dx=10, dy=-6)
     right.label(vocab[-1], ys[-1], f"{ys[-1]:,}", dx=10, dy=4)
     fig.save("tokenizer-vocab")
 
@@ -341,7 +349,7 @@ def model_attention():
                 weight = head["weights"][r][c]
                 if weight >= 0.02:
                     fig.rect(left + c * cell, top + r * cell, cell - 1, cell - 1, fill="s1", opacity=round(weight, 2))
-    fig.text(24, 428, "The upper right is empty: a token cannot attend to the tokens after it. Head numbers count from zero.", size=11, fill="muted")
+    fig.text(24, 428, "The upper right is empty: a token cannot attend to the tokens after it. Layers and heads are counted from zero.", size=11, fill="muted")
     fig.save("model-attention")
 
 
@@ -361,7 +369,7 @@ def pretraining_loss():
     ax.yticks([1.5, 2, 3, 4, 6, 8], lambda t: f"{t:g}")
     ax.line(*zip(*train), "s1")
     ax.dots(*zip(*valid), "s2")
-    ax.label(valid[0][0], valid[0][1], f"{valid[0][1]:.2f}, a uniform guess over 4,096 tokens", dx=12)
+    ax.label(valid[0][0], valid[0][1], f"{valid[0][1]:.2f}, close to a uniform guess over 4,096 tokens", dx=12)
     ax.label(valid[-1][0], valid[-1][1], f"{valid[-1][1]:.3f}", dx=-4, dy=-12, anchor="end", fill="ink")
 
     lr = Axes(fig, 64, 352, 600, 60, (0, steps), (0, 0.00105))
@@ -470,7 +478,7 @@ def inference_batch():
 
 
 def pretrained_files():
-    fig = Figure(720, 372, "A published model is three files", "Qwen2.5-0.5B-Instruct, and what each file becomes in this repository.")
+    fig = Figure(720, 372, "A published model has three parts", "Qwen2.5-0.5B-Instruct, and what each part becomes in this repository.")
     rows = [  # Config, Transformer and Tokenizer are the classes of minllm/
         ("config.json", "659 bytes", Verbatim("Config"), "24 layers · dim 896 · 14 heads on 2 key/value heads"),
         ("model.safetensors", "988 MB", "the weights of Transformer", "290 tensors · 494,032,768 numbers · names translated"),
@@ -509,7 +517,7 @@ def pretrained_generation():
         ys = [r["uncached_seconds"] / r["cached_seconds"] for r in rows]
         left.line(xs, ys, color)
         left.dots(xs, ys, color)
-        left.label(xs[0], ys[0], f"{ys[0]:.1f}×", dx=10, dy=4 if batch == 16 else 16)
+        left.label(xs[0], ys[0], f"{ys[0]:.1f}×", dx=0 if batch == 16 else 10, dy=-12 if batch == 16 else 16, anchor="middle" if batch == 16 else "start")
         left.label(xs[-1], ys[-1], f"{ys[-1]:.0f}×", dx=0, dy=-12, anchor="middle", fill="ink")
 
     rows = bench["batch"]
@@ -760,10 +768,12 @@ def structured_forms():
     """For every form: how often the reply has it, and how often it is right, asked in the prompt and held to it."""
     runs = {(form, how): load(f"runs/structured/{form}-{how}.json") for form, _ in FORMS for how in ("asked", "constrained")}
     free = load("runs/eval/gsm8k-qwen.json")
-    fig = Figure(720, 330, "Asking for a form, and holding a reply to it", f"The 0.5B model on GSM8K's {free['n']:,} test problems. Left: replies in the asked form. Right: right answers, read from the form.")
+    fig = Figure(720, 330, "Asking for a form, and holding a reply to it", f"The 0.5B model on GSM8K's {free['n']:,} test problems. Left: replies in the form. Right: right answers.")
     fig.legend(250, 80, [("axis", "asked in the prompt", "dot"), ("s2", "held to the form", "dot"), ("s1", "free text, as in stage 7", "line")])
     panels = [("In the form", "in_form", 250, 1.0), ("Right", "mean", 500, 0.6)]
     top = 112
+    x = 500 + 150 * free["mean"] / 0.6
+    fig.line(x, top, x, top + 4 * 44, stroke="s1", width=1.5)
     for title, key, left, peak in panels:
         fig.text(left, top - 8, title, fill="ink", weight=600)
         fig.line(left, top, left, top + 4 * 44, stroke="axis")
@@ -775,9 +785,7 @@ def structured_forms():
                 value = runs[(form, how)][key]
                 width = 150 * value / peak
                 bar(fig, left, y + k * 15, width, 12, color)
-                fig.text(left + max(width, 5) + 6, y + k * 15 + 10, f"{value:.0%}" if key == "in_form" else f"{value:.1%}", size=11, fill="ink" if k else "ink2")
-    x = 500 + 150 * free["mean"] / 0.6
-    fig.line(x, top, x, top + 4 * 44, stroke="s1", width=1.5)
+                fig.text(left + max(width, 5) + 6, y + k * 15 + 10, f"{value:.0%}" if key == "in_form" else f"{value:.1%}", size=11, fill="ink" if k else "ink2", rim=True)
     fig.text(x + 5, top - 8, f"{free['mean']:.1%}", size=11, fill="s1")
     fig.text(24, 314, "A form leaves the model room to reason, or none. Where it leaves none, holding the reply to it cannot help.", size=11, fill="muted")
     fig.save("structured-forms")
@@ -818,19 +826,19 @@ def judge_stories():
     left, top, width, peak = 220, 92, 160, 1.0
     fig.text(left, top - 10, "Agrees with the annotator", fill="ink", weight=600)
     fig.text(left + 260, top - 10, "Picks the story shown first", fill="ink", weight=600)
+    for x, label in [(left + width * 0.5, "chance"), (left + 260 + width * 0.5, "no preference")]:
+        fig.line(x, top - 2, x, top + 5 * 36 - 8, stroke="muted", width=1)
+        fig.text(x, top + 5 * 36 + 6, label, size=11, fill="muted", anchor="middle")
     for j, (label, r) in enumerate(rows + [("reward model of stage 8", {"agrees_with_annotator": reward["agrees_with_annotator"]})]):
         y = top + j * 36
         fig.text(left - 10, y + 13, label, anchor="end", fill="ink")
         value = r["agrees_with_annotator"]
         bar(fig, left, y, width * value / peak, 16, "s1" if "picks_slot_a" in r else "axis")
-        fig.text(left + width * value / peak + 6, y + 13, f"{value:.1%}", fill="ink", size=11)
+        fig.text(left + width * value / peak + 6, y + 13, f"{value:.1%}", fill="ink", size=11, rim=True)
         if "picks_slot_a" in r:
             first = r["picks_slot_a"]
             bar(fig, left + 260, y, width * first, 16, "s2")
-            fig.text(left + 260 + width * first + 6, y + 13, f"{first:.0%}", fill="ink", size=11)
-    for x, value, label in [(left + width * 0.5, 0.5, "chance"), (left + 260 + width * 0.5, 0.5, "no preference")]:
-        fig.line(x, top - 2, x, top + 5 * 36 - 8, stroke="muted", width=1)
-        fig.text(x, top + 5 * 36 + 6, label, size=11, fill="muted", anchor="middle")
+            fig.text(left + 260 + width * first + 6, y + 13, f"{first:.0%}", fill="ink", size=11, rim=True)
     fig.text(24, 300, "The reward model learned from 3,500 comparisons. The judges were told the request, and in one case what the annotator likes.", size=11, fill="muted")
     fig.save("judge-stories")
 
@@ -907,16 +915,21 @@ def dpo_curves():
         low.xticks(range(0, steps + 1, 10), str, "step" if i else "")
         fig.line(low.x(per_pass), low.top, low.x(per_pass), low.top + low.height, stroke="axis")
         if not i:
-            fig.text(low.x(per_pass) + 6, low.top + 12, "second pass", size=11, fill="muted")
+            fig.text(low.x(per_pass) + 6, low.top - 2, "second pass", size=11, fill="muted")
+        ends = []
         for label, color, rows in trained:
             ys = smooth(rows, key)
             low.line([r["step"] for r in rows], ys, color)
-            low.label(rows[-1]["step"], ys[-1], f"{ys[-1]:+.0f}", dx=8, dy=4)
+            ends.append((low.y(ys[-1]), low.x(rows[-1]["step"]), f"{ys[-1]:+.0f}"))
+        last = -math.inf
+        for y, x, end in sorted(ends):
+            last = max(y, last + 13)
+            fig.text(x + 8, last + 4, end, rim=True)
     fig.save("dpo-curves")
 
 
 def dpo_test():
-    fig = Figure(720, 396, "GSM8K test problems solved", "1,319 problems, greedy, 95% intervals. Each model below the start learned from replies to 480 problems.")
+    fig = Figure(720, 420, "GSM8K test problems solved", "1,319 problems, greedy, 95% intervals. Trained on replies to 480 problems, self-training to 960.")
     rows = []
     for label, name in [
         ("0.5B as published", "gsm8k-qwen"),
@@ -1018,7 +1031,7 @@ def choice_subjects():
     for j, r in enumerate(rows[:2]):
         fig.text(ax.x(0) + 6, ax.y(0.12) + 14 * j, name(r), size=11, fill="ink")
     for j, r in enumerate(rows[:-3:-1]):
-        fig.text(ax.x(len(rows) - 5), ax.y(0.98) + 14 * j, name(r), size=11, anchor="end", fill="ink")
+        fig.text(ax.x(len(rows) - 5), ax.y(0.98) + 9 + 14 * j, name(r), size=11, anchor="end", fill="ink")
     inside = sum(r["mean"] - r["error"] <= overall <= r["mean"] + r["error"] for r in rows)
     fig.text(24, 314, f"A line is a subject's 95% interval. For {inside} of the 57 subjects it includes the score over all questions.", size=11, fill="muted")
     fig.save("choice-subjects")
@@ -1036,7 +1049,7 @@ def choice_calibration():
     ax.line([0.25, 1], [0.25, 1], "axis", width=1.5)
     ax.line([g["confidence"] for g in groups], [g["right"] for g in groups], "s1")
     ax.dots([g["confidence"] for g in groups], [g["right"] for g in groups], "s1")
-    ax.label(1, 1, "as sure as right", dx=-8, dy=18, anchor="end", fill="muted")
+    ax.label(0.86, 0.86, "as sure as right", dx=-10, dy=0, anchor="end", fill="muted")
     # how the questions spread over the confidences
     ax2 = Axes(fig, 440, 92, 240, 180, (0.25, 1), (0, max(g["share"] for g in groups) * 1.15))
     ax2.title("Share of the questions")
@@ -1082,7 +1095,7 @@ def rlhf_pipeline():
     fig.box(24, 248, 190, 50, "DPO", "train the model on comparisons", fill="s2", opacity=0.1)
     fig.text(131, 200, "without a", size=11, fill="muted")
     fig.text(131, 214, "reward model", size=11, fill="muted")
-    fig.text(24, 326, "Both training methods hold the new model near the one that wrote the stories. That constraint is what keeps them honest.", size=11, fill="muted")
+    fig.text(24, 326, "Both training methods hold the new model near the one that wrote the stories. Without it they drift to what the reward misses.", size=11, fill="muted")
     fig.save("rlhf-pipeline")
 
 
@@ -1204,7 +1217,7 @@ def rlhf_comparison():
     story_measures(
         "rlhf-comparison",
         "What each method did to the stories",
-        "1,000 sampled stories per model on held-out prompts. Training saw comparisons only, and none of these three measures.",
+        "1,000 sampled stories per model on held-out prompts. Training saw comparisons, none of these measures.",
         "runs/rlhf/stories.json",
         [("fine-tuned, the start", "sft-words"), ("PPO", "ppo"), ("PPO without KL", "ppo-no-kl"), ("DPO", "dpo")],
         [
@@ -1255,13 +1268,17 @@ def rlvr_curves(name, title, subtitle, runs, unit, panels):
     ax = Axes(fig, 64, 124, 590, 130, (0, steps), (lo, hi))
     ax.title(f"{unit}, held-out prompts, greedy")
     ax.yticks(nice_ticks(lo, hi, 4), lambda t: f"{t:.0%}")
+    ends = set()
     for label, color, log in logs:
         points = [(r["iteration"], r["held_out"]) for r in log if "held_out" in r]
         ax.line(*zip(*points), color)
         ax.dots(*zip(*points), color)
-        ax.label(points[-1][0], points[-1][1], f"{points[-1][1]:.0%}", dx=10, dy=4, fill="ink")
+        end = f"{points[-1][1]:.0%}"
+        if end not in ends:  # runs that end on the same value share its label
+            ax.label(points[-1][0], points[-1][1], end, dx=10, dy=4, fill="ink")
+        ends.add(end)
     if len({log[0]["held_out"] for _, _, log in logs}) == 1:  # runs from one model share a start; others would collide there
-        ax.label(0, logs[0][2][0]["held_out"], f"{logs[0][2][0]['held_out']:.0%}", dx=8, dy=16)
+        ax.label(0, logs[0][2][0]["held_out"], f"{logs[0][2][0]['held_out']:.1%}", dx=8, dy=16)
     for i, (key, heading, limits, fmt) in enumerate(panels):
         low = Axes(fig, 64, 310 + i * 126, 590, 60, (0, steps), limits)
         low.title(heading)
@@ -1298,7 +1315,7 @@ def rlvr_words():
         [("fine-tuned, the start", "sft-words"), ("GRPO", "grpo-words"), ("reward only if it ends", "grpo-words-finish"), ("LoRA with a KL penalty", "grpo-words-kl")],
         [
             ("Requested words used", "words_used", lambda v: f"{v:.0%}", "what was rewarded"),
-            ("Stories cut off", "cut_off", lambda v: f"{v:.0%}", "they never end"),
+            ("Stories cut off", "cut_off", lambda v: f"{v:.1%}", "they never end"),
             ("Strangeness", "strangeness", lambda v: f"{v:.2f}", "lower is better"),
         ],
         STRANGENESS,
@@ -1406,7 +1423,7 @@ def reasoning_replies():
     first = summary["first"]
     rows = [(summary["runs"][name]["label"], f"{summary['runs'][name]['n']:,} problems, up to {summary['runs'][name]['max_new_tokens']:,} tokens, greedy", summary["runs"][name]["replies"]) for name in ("gsm8k-qwen", "gsm8k-grpo-qwen", "gsm8k-sft-gsm8k-traces")]
     rows.append(("the teacher, 1.5B", f"the first {first['n']} problems, up to {first['teacher']['max_new_tokens']:,} tokens, sampled", first["teacher"]["replies"]))
-    kinds = [("right", "right", "s1"), ("wrong_ended", "wrong, ended", "grid"), ("wrong_cut_off_otherwise", "wrong, cut off", "axis"), ("wrong_cut_off_looping", "wrong, cut off in a loop", "ink2")]
+    kinds = [("right", "right", "s1"), ("wrong_ended", "wrong, ended", "s2"), ("wrong_cut_off_otherwise", "wrong, cut off", "axis"), ("wrong_cut_off_looping", "wrong, cut off in a loop", "ink2")]
     fig = Figure(720, 330, "How the replies ended", "GSM8K's test problems. A reply cut off at the limit is in a loop when its last 200 characters were written before.")
     fig.legend(64, 78, [(color, label, "bar") for _, label, color in kinds])
     left, width, top = 300, 380, 112
@@ -1421,7 +1438,7 @@ def reasoning_replies():
                 continue
             fig.rect(x, y, max(w - 2, 1), 30, fill=color)  # a 2px gap of surface between segments
             if w >= 36:
-                fig.text(x + w / 2 - 1, y + 20, f"{counts[key] / total:.0%}", anchor="middle", fill="surface" if color in ("s1", "ink2") else "ink", size=11)
+                fig.text(x + w / 2 - 1, y + 20, f"{counts[key] / total:.0%}", anchor="middle", fill="surface" if color in ("s1", "s2", "ink2") else "ink", size=11)
             x += w
     fig.text(24, 314, "The teacher's replies are one sample each at temperature 0.6, as its authors advise; the others are greedy.", size=11, fill="muted")
     fig.save("reasoning-replies")
@@ -1453,7 +1470,7 @@ def moe_block():
     fig.text(625, 268, "added to the", size=11, anchor="middle")
     fig.text(625, 283, "residual stream", size=11, anchor="middle")
     fig.text(24, 334, "The block holds the parameters of all eight experts, and a token costs the compute of two.", size=11, fill="muted")
-    fig.text(24, 350, "Here an expert has half the width of the dense MLP: the same compute per token, and four times the parameters.", size=11, fill="muted")
+    fig.text(24, 350, "Here an expert has half the width of the dense MLP: the same compute per token, and four times the MLP's parameters.", size=11, fill="muted")
     fig.save("moe-block")
 
 
@@ -1582,7 +1599,7 @@ def moe_routing():
         ax.dots(xs, [b[key] for b in blocks], color)
     ax.label(1, blocks[0]["by_token"], "from the token alone", dx=12, dy=-8, fill="ink")
     peak = max(xs, key=lambda x: blocks[x - 1]["by_previous"])
-    ax.label(peak, blocks[peak - 1]["by_previous"], "it is the one of the token before", dx=-12, dy=4, anchor="end", fill="ink")
+    ax.label(peak, blocks[peak - 1]["by_previous"], "same as the token before", dx=-12, dy=4, anchor="end", fill="ink")
     fig.text(372, 326, "Gray: always guessing the block's most common first expert.", size=11, fill="muted")
     fig.save("moe-routing")
 
@@ -1698,7 +1715,7 @@ def data_loss():
     c = load("runs/data/cross.json")["loss"]
     models = [("raw pages", "web-raw", "axis"), ("text by the rules", "web-rules", "s1"), ("the same without copies", "web-clean", "s2")]
     panels = [("raw", "Held-out pages as crawled", "menus and all"), ("clean", "Held-out prose", "the same pages, cleaned"), ("stories", "Children's stories", "which no model saw")]
-    fig = Figure(720, 300, "What a model learns from each version of the text", "The 14M model, 3,000 steps on each. Loss per token on held-out text: lower is better, and comparable only within a panel.")
+    fig = Figure(720, 300, "What a model learns from each version of the text", "The 14M model, 3,000 steps on each. Loss per token on held-out text, to compare within a panel only.")
     fig.text(64, 80, "Trained on", fill="ink")
     fig.legend(140, 80, [(color, name, "dot") for name, _, color in models])
     for i, (corpus, title, note) in enumerate(panels):
@@ -1749,7 +1766,7 @@ def distill_loss():
     ]
     evals = lambda path: [r for r in jsonl(path) if "val_loss" in r]
     teacher = evals("runs/moe/wide.jsonl")[-1]["val_loss"]
-    fig = Figure(720, 344, "A 14M student of a 42M teacher", "Validation loss on the text. Left: the same 6,000 steps. Right: the same 20 minutes, the teacher's work included.")
+    fig = Figure(720, 344, "A 14M student of a 42M teacher", "Validation loss on the text. Left: the same 6,000 steps. Right: the same 20 minutes, with the teacher's work.")
     fig.legend(64, 78, [(color, name, "line") for name, color, _, _ in runs])
 
     logs = [[r for r in evals(path) if r["step"] >= 2000] for _, _, path, _ in runs]
@@ -1767,11 +1784,11 @@ def distill_loss():
         ax.line(xs, ys, color)
         ax.dots(xs[-1:], ys[-1:], color)
         finals.append((ys[-1], color))
-    # final values from the top down, nudged apart where two runs end close together
-    y = None
-    for value, color in sorted(finals, reverse=True):
-        y = ax.y(value) if y is None else max(ax.y(value), y + 13)
-        fig.text(ax.left + ax.width + 10, y + 4, f"{value:.3f}", fill="ink")
+    # the final values in the colors of their lines, 13 px apart and centered on the dots as a group
+    finals = sorted(finals, reverse=True)
+    middle = sum(ax.y(value) for value, _ in finals) / len(finals)
+    for i, (value, color) in enumerate(finals):
+        fig.text(ax.left + ax.width + 10, middle + (i - (len(finals) - 1) / 2) * 13 + 4, f"{value:.3f}", fill=color)
 
     timed = [(color, evals(path)[-1]) for _, color, _, path in runs if path]
     lo = math.floor(min(r["val_loss"] for _, r in timed) * 50) / 50
@@ -1815,8 +1832,8 @@ def self_rounds():
         for points, color in ((grpo, "s2"), (ours, "s1")):
             ax.line(*zip(*points), color)
             ax.dots(*zip(*points), color, r=3.5)
-        ax.label(ours[-1][0], ours[-1][1], f"{ours[-1][1]:.0%}", dx=-2, dy=18 if ours[-1][1] < grpo[-1][1] else -10, anchor="end", fill="ink")
-        ax.label(grpo[-1][0], grpo[-1][1], f"{grpo[-1][1]:.0%}", dx=-2, dy=-10 if ours[-1][1] < grpo[-1][1] else 18, anchor="end", fill="ink")
+        ax.label(ours[-1][0], ours[-1][1], f"{ours[-1][1]:.1%}", dx=-2, dy=18 if ours[-1][1] < grpo[-1][1] else -10, anchor="end", fill="ink")
+        ax.label(grpo[-1][0], grpo[-1][1], f"{grpo[-1][1]:.1%}", dx=-2, dy=-10 if ours[-1][1] < grpo[-1][1] else 18, anchor="end", fill="ink")
     fig.save("self-rounds")
 
 
@@ -1826,10 +1843,10 @@ def self_results():
         "What self-training does to the stories",
         "1,000 sampled stories per model on held-out prompts, with the models of stage 9 for comparison.",
         "runs/self/stories.json",
-        [("fine-tuned, the start", "sft-words"), ("GRPO", "grpo-words"), ("GRPO, LoRA with a KL penalty", "grpo-words-kl"), ("self-training", "self-words")],
+        [("fine-tuned, the start", "sft-words"), ("GRPO", "grpo-words"), ("GRPO with a KL penalty", "grpo-words-kl"), ("self-training", "self-words")],
         [
             ("Requested words used", "words_used", lambda v: f"{v:.0%}", "what was asked for"),
-            ("Stories cut off", "cut_off", lambda v: f"{v:.0%}", "they never end"),
+            ("Stories cut off", "cut_off", lambda v: f"{v:.1%}", "they never end"),
             ("Strangeness", "strangeness", lambda v: f"{v:.2f}", "lower is better"),
         ],
         STRANGENESS,
@@ -1899,12 +1916,12 @@ def quant_bits():
             points = sorted((r["bits_per_weight"], max(r["loss"] - sweep["loss"], floor), r["bits"]) for r in sweep["settings"] if r["group"] == group)
             ax.line([p[0] for p in points], [p[1] for p in points], color)
             ax.dots([p[0] for p in points], [p[1] for p in points], color, r=3.5)
-        # the setting that is used most: 4-bit codes in groups of 64
+        # the default setting: 4-bit codes in groups of 64
         bpw, cost = next((r["bits_per_weight"], r["loss"] - sweep["loss"]) for r in sweep["settings"] if (r["bits"], r["group"]) == (4, 64))
         fig.parts.append(f'<circle class="s-ink" cx="{n(ax.x(bpw))}" cy="{n(ax.y(cost))}" r="8" fill="none" stroke-width="1.5"/>')
         circled.append(f"+{cost:.3f}")
     fig.text(64, 356, "Logarithmic scale. Each line has a point for 2, 3, 4, 5, 6 and 8 bits. Points on the bottom line are at +0.001 or below.", size=11, fill="muted")
-    fig.text(64, 372, f"Circled: 4-bit codes in groups of 64, the setting used most. It costs {circled[0]} and {circled[1]}.", size=11, fill="muted")
+    fig.text(64, 372, f"Circled: 4-bit codes in groups of 64, the default here and in MLX. It costs {circled[0]} and {circled[1]}.", size=11, fill="muted")
     fig.save("quant-bits")
 
 
@@ -1917,7 +1934,7 @@ def quant_task():
         rows.append((f"{label}, {megabytes(bits):,.0f} MB", r["mean"], r["error"]))
     fig = Figure(720, 300, "GSM8K test problems solved by the 0.5B model at each bit width", "1,319 problems, greedy replies, with 95% confidence intervals. Codes in groups of 64, rounded to the nearest value.")
     scored_bars(fig, 220, 84, 330, rows, 0.6, lambda v: f"{v:.1%}")
-    fig.text(24, 280, "The size is that of the weight file. At 5 and 6 bits the weights were rounded in memory and no file was written.", size=11, fill="muted")
+    fig.text(24, 280, "The size is that of the weight file. At 5 and 6 bits the weights were rounded in memory and the size is computed.", size=11, fill="muted")
     fig.save("quant-task")
 
 
@@ -2048,7 +2065,7 @@ def context_passage():
 
 def speculative_round():
     # An illustration of one round; the tokens are made up for it.
-    fig = Figure(720, 286, "One round of speculative decoding", "The draft guesses four tokens. The model reads them all in one pass, keeps those it agrees with, and adds one of its own.")
+    fig = Figure(720, 286, "One round of speculative decoding", "The draft guesses four tokens. The model reads them in one pass, keeps those it agrees with, adds one.")
     prefix, drafts = "Natalia sold 48/2 =", [" 24", " clips", " in", " April"]
     x0, y0, bw, gap = 24, 96, 82, 8
     fig.rect(x0, y0, 168, 34, fill="surface", stroke="axis", rx=6)
@@ -2267,8 +2284,8 @@ def pipeline(done):
             for k, (tag, topic) in enumerate(topics):
                 ly = y + 40 + step * (k + 1) - 4
                 fig.line(x + 14, ly - 4, x + 22, ly - 4, stroke="axis", width=1.5)
-                fig.text(x + 26, ly, tag, size=11, fill="muted")
-                fig.text(x + 30 + text_width(tag, 11), ly, topic, size=11, fill="ink" if tag in done else "ink2")
+                fig.text(x + 26, ly, tag, size=10, fill="muted")
+                fig.text(x + 30 + text_width(tag, 10), ly, topic, size=10, fill="ink" if tag in done else "ink2")
     # The chain goes on from the end of the first row, past its side topics, down into the second.
     end = left + 4 * (w + gap) - gap
     if LANG == "en":
@@ -2318,7 +2335,7 @@ ZH = {
     "Tokenizers trained on the same 64 MB of TinyStories. The model here uses 4,096 tokens.": "各分词器都在同样 64 MB 的 TinyStories 上训练。本书模型的词表有 4,096 个 token。",
     "Bytes per token, held-out stories": "每个 token 的字节数，留出故事",
     "vocabulary size": "词表大小",
-    "Occurrences of the rarest token in training": "最罕见的 token 在训练文本中出现的次数",
+    "Occurrences of the token learned last": "最后学到的 token 在训练文本中出现的次数",
     # model-architecture
     "The model": "模型",
     "Every block reads the residual stream, computes, and adds its result back.": "每个块读取残差流，做计算，再把结果加回残差流。",
@@ -2339,13 +2356,13 @@ ZH = {
     "Layer {layer}, head {head}": "层 {layer}，头 {head}",
     "“She” and “her” look back to “Lily” and “girl”": "“She”和“her”回头看“Lily”和“girl”",
     "Tokens tend to look at the one just before": "token 往往看紧挨在前面的那一个",
-    "The upper right is empty: a token cannot attend to the tokens after it. Head numbers count from zero.": "右上方是空的：token 不能关注它后面的 token。头的编号从 0 开始。",
+    "The upper right is empty: a token cannot attend to the tokens after it. Layers and heads are counted from zero.": "右上方是空的：token 不能关注它后面的 token。层和头的编号都从 0 开始。",
     # pretraining-loss
     "The reference run": "参考运行",
     "Loss on a logarithmic scale. The first 500 steps do most of the work, and the rest is slow and matters.": "损失取对数刻度。前 500 步完成大部分工作，其余的步进展缓慢，但同样重要。",
     "training loss, mean of 50 steps": "训练损失，每 50 步的均值",
     "validation loss, every 500 steps": "验证损失，每 500 步一次",
-    "{loss}, a uniform guess over 4,096 tokens": "{loss}，相当于在 4,096 个 token 中均匀地猜",
+    "{loss}, close to a uniform guess over 4,096 tokens": "{loss}，接近在 4,096 个 token 中均匀地猜",
     "Learning rate": "学习率",
     "training step": "训练步",
     # pretraining-speed, pretrained-speed
@@ -2381,8 +2398,8 @@ ZH = {
     "Tokens per second on the GPU, with a cache, 200 tokens per sequence. Both scales are logarithmic.": "GPU 上的每秒 token 数，使用缓存，每个序列 200 个 token。两个坐标轴都是对数刻度。",
     "sequences in the batch": "批中的序列数",
     # pretrained-files
-    "A published model is three files": "公开发布的模型就是三个文件",
-    "Qwen2.5-0.5B-Instruct, and what each file becomes in this repository.": "Qwen2.5-0.5B-Instruct，以及每个文件在本仓库里变成什么。",
+    "A published model has three parts": "公开发布的模型有三个部分",
+    "Qwen2.5-0.5B-Instruct, and what each part becomes in this repository.": "Qwen2.5-0.5B-Instruct，以及每个部分在本仓库里变成什么。",
     "{n} bytes": "{n} 字节",
     "24 layers · dim 896 · 14 heads on 2 key/value heads": "24 层 · dim 896 · 14 个头共用 2 个 KV 头",
     "the weights of Transformer": "Transformer 的权重",
@@ -2475,7 +2492,7 @@ ZH = {
     "{slots} slots, at random": "{slots} 个槽位，随机到达",
     # structured-forms
     "Asking for a form, and holding a reply to it": "在提示词中要求格式，与强制回答遵守格式",
-    "The 0.5B model on GSM8K's {n} test problems. Left: replies in the asked form. Right: right answers, read from the form.": "0.5B 模型做 GSM8K 的 {n} 道测试题。左：符合所要求格式的回答。右：答对的比例，答案从格式中读出。",
+    "The 0.5B model on GSM8K's {n} test problems. Left: replies in the form. Right: right answers.": "0.5B 模型做 GSM8K 的 {n} 道测试题。左：符合所要求格式的回答。右：答对的回答。",
     "asked in the prompt": "在提示词中要求",
     "held to the form": "强制遵守格式",
     "free text, as in stage 7": "自由文本，同第 7 阶段",
@@ -2530,7 +2547,7 @@ ZH = {
     "second pass": "第二遍",
     # dpo-gsm8k
     "GSM8K test problems solved": "GSM8K 测试题的解题率",
-    "1,319 problems, greedy, 95% intervals. Each model below the start learned from replies to 480 problems.": "1,319 道题，贪心解码，95% 区间。起点模型以下的每个模型，都从 480 道题的回答中学习。",
+    "1,319 problems, greedy, 95% intervals. Trained on replies to 480 problems, self-training to 960.": "1,319 道题，贪心解码，95% 区间。起点以下的模型从 480 道题的回答中学习，自训练为 960 道。",
     "fine-tuned on solutions, the start": "在解答上微调，即起点模型",
     "self-training (9a), two rounds": "自训练（9a），两轮",
     "DPO, lr 2e-6": "DPO，学习率 2e-6",
@@ -2605,7 +2622,7 @@ ZH = {
     "train the model on comparisons": "用比较训练模型",
     "without a": "不经过",
     "reward model": "奖励模型",
-    "Both training methods hold the new model near the one that wrote the stories. That constraint is what keeps them honest.": "两种训练方法都把新模型拴在写出这些故事的模型附近。就是这个约束让它们不走偏。",
+    "Both training methods hold the new model near the one that wrote the stories. Without it they drift to what the reward misses.": "两种训练方法都让新模型不远离写出这些故事的模型。没有这个约束，它们会滑向奖励漏掉的地方。",
     # rlhf-reward
     "The reward model against the taste it never saw": "奖励模型与它从未见过的口味",
     "{n} held-out stories. Trained on {pairs} comparisons, it orders {share} of held-out pairs as the annotator's taste does.": "{n} 个留出故事。奖励模型在 {pairs} 次比较上训练，在 {share} 的留出故事对上，排出的顺序与标注员的口味一致。",
@@ -2633,7 +2650,7 @@ ZH = {
     "iteration": "迭代",
     # rlhf-comparison
     "What each method did to the stories": "每种方法对故事做了什么",
-    "1,000 sampled stories per model on held-out prompts. Training saw comparisons only, and none of these three measures.": "每个模型在留出提示词上采样 1,000 个故事。训练只看到比较，没有看到这三项指标中的任何一项。",
+    "1,000 sampled stories per model on held-out prompts. Training saw comparisons, none of these measures.": "每个模型在留出提示词上采样 1,000 个故事。训练只看到比较，没有看到这三项指标中的任何一项。",
     "fine-tuned, the start": "微调后的起点模型",
     "PPO without KL": "不带 KL 的 PPO",
     "Requested words used": "指定词使用率",
@@ -2738,7 +2755,7 @@ ZH = {
     "Weighted sum": "加权和",
     "added to the": "加回",
     "The block holds the parameters of all eight experts, and a token costs the compute of two.": "块里有全部八个专家的参数，一个 token 花两个专家的计算量。",
-    "Here an expert has half the width of the dense MLP: the same compute per token, and four times the parameters.": "这里每个专家的宽度是稠密 MLP 的一半：每个 token 的计算量相同，参数是四倍。",
+    "Here an expert has half the width of the dense MLP: the same compute per token, and four times the MLP's parameters.": "这里每个专家的宽度是稠密 MLP 的一半：每个 token 的计算量相同，参数是那个 MLP 的四倍。",
     # moe-balance
     "The balance loss keeps every expert in work": "负载均衡损失让每个专家都有活干",
     "Each line is one expert of one block, 64 per panel: its share of the block's routed work in a training batch.": "每条线是一个块中的一个专家，每个面板 64 条：在一个训练批中，它承担本块路由工作的比例。",
@@ -2776,7 +2793,7 @@ ZH = {
     "block": "块",
     "How often a token's first expert can be guessed": "token 的首选专家能被猜中的频率",
     "from the token alone": "只看 token 本身",
-    "it is the one of the token before": "与前一个 token 的相同",
+    "same as the token before": "与前一个 token 的相同",
     "Gray: always guessing the block's most common first expert.": "灰线：总是猜本块最常见的首选专家。",
     # latent-block
     "Latent attention: what is cached": "潜在注意力：缓存什么",
@@ -2838,7 +2855,7 @@ ZH = {
     "symbols": "符号过多",
     # data-loss
     "What a model learns from each version of the text": "模型从每个版本的文本中学到什么",
-    "The 14M model, 3,000 steps on each. Loss per token on held-out text: lower is better, and comparable only within a panel.": "14M 模型，在每个版本上训练 3,000 步。留出文本上每个 token 的损失：越低越好，只能在同一面板内比较。",
+    "The 14M model, 3,000 steps on each. Loss per token on held-out text, to compare within a panel only.": "14M 模型，在每个版本上训练 3,000 步。留出文本上每个 token 的损失，只能在同一面板内比较。",
     "Trained on": "训练数据",
     "raw pages": "原始页面",
     "text by the rules": "按规则清洗的文本",
@@ -2859,7 +2876,7 @@ ZH = {
     "and the token that came next is its first choice {share} of the time.": "实际的下一个 token 有 {share} 是它的首选。",
     # distill-loss
     "A 14M student of a 42M teacher": "42M 教师模型的 14M 学生模型",
-    "Validation loss on the text. Left: the same 6,000 steps. Right: the same 20 minutes, the teacher's work included.": "文本上的验证损失。左：同样的 6,000 步。右：同样的 20 分钟，含教师模型的计算。",
+    "Validation loss on the text. Left: the same 6,000 steps. Right: the same 20 minutes, with the teacher's work.": "文本上的验证损失。左：同样的 6,000 步。右：同样的 20 分钟，含教师模型的计算。",
     "from the text alone": "只从文本学习",
     "half text, half teacher": "一半文本，一半教师模型",
     "from the teacher alone": "只从教师模型学习",
@@ -2874,7 +2891,7 @@ ZH = {
     # self-stories, self-gsm8k
     "What self-training does to the stories": "自训练对故事做了什么",
     "1,000 sampled stories per model on held-out prompts, with the models of stage 9 for comparison.": "每个模型在留出提示词上采样 1,000 个故事，并列出第 9 阶段的模型作对比。",
-    "GRPO, LoRA with a KL penalty": "GRPO，LoRA 加 KL 惩罚",
+    "GRPO with a KL penalty": "GRPO 加 KL 惩罚",
     "self-training": "自训练",
     "what was asked for": "要求的就是这一项",
     "1,319 problems, greedy replies, with 95% confidence intervals. Self-training sampled twice the replies of GRPO.": "1,319 道题，贪心解码的回答，带 95% 置信区间。自训练采样的回答是 GRPO 的两倍。",
@@ -2897,13 +2914,13 @@ ZH = {
     "The 0.5B model, loss {loss}": "0.5B 模型，损失 {loss}",
     "bits per weight": "每个权重的位数",
     "Logarithmic scale. Each line has a point for 2, 3, 4, 5, 6 and 8 bits. Points on the bottom line are at +0.001 or below.": "对数刻度。每条线在 2、3、4、5、6、8 位处各有一个点。最下面一条线上的点在 +0.001 或更低。",
-    "Circled: 4-bit codes in groups of 64, the setting used most. It costs {small} and {large}.": "圆圈：每 64 个权重一组的 4 位码值，最常用的设定。代价分别是 {small} 和 {large}。",
+    "Circled: 4-bit codes in groups of 64, the default here and in MLX. It costs {small} and {large}.": "圆圈：每 64 个权重一组的 4 位码值，这里和 MLX 的默认设定。代价分别是 {small} 和 {large}。",
     # quant-task
     "GSM8K test problems solved by the 0.5B model at each bit width": "0.5B 模型在各位宽下的 GSM8K 测试题解题率",
     "1,319 problems, greedy replies, with 95% confidence intervals. Codes in groups of 64, rounded to the nearest value.": "1,319 道题，贪心解码的回答，带 95% 置信区间。每 64 个权重一组编码，舍入到最近的值。",
     "16-bit floats, {mb} MB": "16 位浮点数，{mb} MB",
     "{bits} bits, {mb} MB": "{bits} 位，{mb} MB",
-    "The size is that of the weight file. At 5 and 6 bits the weights were rounded in memory and no file was written.": "大小指权重文件的大小。5 位和 6 位的权重在内存中舍入，没有写出文件。",
+    "The size is that of the weight file. At 5 and 6 bits the weights were rounded in memory and the size is computed.": "大小指权重文件的大小。5 位和 6 位的权重在内存中舍入，大小是算出来的。",
     # quant-speed
     "Where quantization pays": "量化在哪里划算",
     "Generating with the 0.5B model. This repository expands packed weights for every token, and MLX does not.": "用 0.5B 模型生成。本仓库每生成一个 token 都要把打包的权重解包，MLX 不这样做。",
@@ -2943,7 +2960,7 @@ ZH = {
     "The loss on the second copy, subtracted from the loss on the same tokens after a different passage, over 64 pairs.": "同样的 token 跟在另一段落之后的损失，减去第二份副本上的损失，共 64 对。",
     # speculative-round
     "One round of speculative decoding": "投机解码的一轮",
-    "The draft guesses four tokens. The model reads them all in one pass, keeps those it agrees with, and adds one of its own.": "草稿模型猜四个 token。模型一次前向读入全部，保留它认同的，再加上一个自己的。",
+    "The draft guesses four tokens. The model reads them in one pass, keeps those it agrees with, adds one.": "草稿模型猜四个 token。模型一次前向读入全部，保留它认同的，再加上一个自己的。",
     "the draft:": "草稿模型：",
     "4 small passes": "小模型前向 4 次",
     "the model: 1 pass, its next token after each of them": "模型：前向 1 次，在每个位置之后给出自己的下一个 token",

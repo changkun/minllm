@@ -18,9 +18,9 @@ parameters, into the model code of stage 2. Tests then compare its outputs
 with those of the reference implementation, the library Hugging Face
 transformers. At the end the model answers questions in a terminal.
 
-## A published model is three files
+## A published model has three parts
 
-![The three files of a published model and what each becomes here](figures/pretrained-files.svg)
+![The three parts of a published model and what each becomes here](figures/pretrained-files.svg)
 
 **The configuration** gives the numbers that stage 2 called `Config`. Qwen's
 are in the table of that note: 24 layers, width 896, 14 query heads on 2

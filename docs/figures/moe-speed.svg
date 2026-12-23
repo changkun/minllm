@@ -1,13 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="720" height="604" viewBox="0 0 720 604" role="img"><title>What the mixture costs in time</title><desc>Tokens per second on an M5 Pro. Each section has its own scale.</desc><style>text{font-family:system-ui,-apple-system,'Segoe UI',sans-serif}.f-surface{fill:#fcfcfb}.s-surface{stroke:#fcfcfb}.f-ink{fill:#0b0b0b}.s-ink{stroke:#0b0b0b}.f-ink2{fill:#52514e}.s-ink2{stroke:#52514e}.f-muted{fill:#898781}.s-muted{stroke:#898781}.f-grid{fill:#e1e0d9}.s-grid{stroke:#e1e0d9}.f-axis{fill:#c3c2b7}.s-axis{stroke:#c3c2b7}.f-s1{fill:#2a78d6}.s-s1{stroke:#2a78d6}.f-s2{fill:#eb6834}.s-s2{stroke:#eb6834}.f-s3{fill:#1baf7a}.s-s3{stroke:#1baf7a}@media(prefers-color-scheme:dark){.f-surface{fill:#1a1a19}.s-surface{stroke:#1a1a19}.f-ink{fill:#f0efec}.s-ink{stroke:#f0efec}.f-ink2{fill:#c3c2b7}.s-ink2{stroke:#c3c2b7}.f-muted{fill:#898781}.s-muted{stroke:#898781}.f-grid{fill:#2c2c2a}.s-grid{stroke:#2c2c2a}.f-axis{fill:#383835}.s-axis{stroke:#383835}.f-s1{fill:#3987e5}.s-s1{stroke:#3987e5}.f-s2{fill:#d95926}.s-s2{stroke:#d95926}.f-s3{fill:#199e70}.s-s3{stroke:#199e70}}</style>
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="604" viewBox="0 0 720 604" role="img"><title>What the mixture costs in time</title><desc>Tokens per second on an M5 Pro. Each section has its own scale.</desc><style>text{font-family:system-ui,-apple-system,'Segoe UI',sans-serif}.f-surface{fill:#fcfcfb}.s-surface{stroke:#fcfcfb}.f-ink{fill:#0b0b0b}.s-ink{stroke:#0b0b0b}.f-ink2{fill:#52514e}.s-ink2{stroke:#52514e}.f-muted{fill:#898781}.s-muted{stroke:#898781}.f-grid{fill:#e1e0d9}.s-grid{stroke:#e1e0d9}.f-axis{fill:#c3c2b7}.s-axis{stroke:#c3c2b7}.f-s1{fill:#2a78d6}.s-s1{stroke:#2a78d6}.f-s2{fill:#eb6834}.s-s2{stroke:#eb6834}.f-s3{fill:#1baf7a}.s-s3{stroke:#1baf7a}@media(prefers-color-scheme:dark){.f-surface{fill:#1a1a19}.s-surface{stroke:#1a1a19}.f-ink{fill:#f0efec}.s-ink{stroke:#f0efec}.f-ink2{fill:#c3c2b7}.s-ink2{stroke:#c3c2b7}.f-muted{fill:#898781}.s-muted{stroke:#898781}.f-grid{fill:#2c2c2a}.s-grid{stroke:#2c2c2a}.f-axis{fill:#55544f}.s-axis{stroke:#55544f}.f-s1{fill:#3987e5}.s-s1{stroke:#3987e5}.f-s2{fill:#d95926}.s-s2{stroke:#d95926}.f-s3{fill:#199e70}.s-s3{stroke:#199e70}}</style>
 <rect class="f-surface s-grid" x="0.5" y="0.5" width="719" height="603" rx="8" stroke-width="1"/>
 <text class="f-ink" x="24" y="31" font-size="14" text-anchor="start" font-weight="600">What the mixture costs in time</text>
 <text class="f-ink2" x="24" y="50" font-size="12" text-anchor="start">Tokens per second on an M5 Pro. Each section has its own scale.</text>
 <circle class="f-s1 s-surface" cx="32" cy="72" r="4" stroke-width="2"/>
 <text class="f-ink2" x="46" y="76" font-size="12" text-anchor="start">dense, 14M</text>
-<circle class="f-s2 s-surface" cx="139.2" cy="72" r="4" stroke-width="2"/>
-<text class="f-ink2" x="153.2" y="76" font-size="12" text-anchor="start">mixture, 42M of which 14M active</text>
-<circle class="f-s3 s-surface" cx="394.2" cy="72" r="4" stroke-width="2"/>
-<text class="f-ink2" x="408.2" y="76" font-size="12" text-anchor="start">dense, 42M</text>
+<circle class="f-s2 s-surface" cx="137.3" cy="72" r="4" stroke-width="2"/>
+<text class="f-ink2" x="151.3" y="76" font-size="12" text-anchor="start">mixture, 42M of which 14M active</text>
+<circle class="f-s3 s-surface" cx="368.7" cy="72" r="4" stroke-width="2"/>
+<text class="f-ink2" x="382.7" y="76" font-size="12" text-anchor="start">dense, 42M</text>
 <text class="f-ink" x="24" y="106" font-size="12" text-anchor="start" font-weight="600">A training step</text>
 <line class="s-axis" x1="250" y1="114" x2="250" y2="268" stroke-width="1" stroke-linecap="round"/>
 <text class="f-ink" x="240" y="131" font-size="12" text-anchor="end">dense, 14M</text>

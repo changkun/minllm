@@ -1,13 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="720" height="552" viewBox="0 0 720 552" role="img"><title>The story model learns to use its words</title><desc>150 iterations of 32 prompts with 8 stories each. The verifier counts the requested words.</desc><style>text{font-family:system-ui,-apple-system,'Segoe UI',sans-serif}.f-surface{fill:#fcfcfb}.s-surface{stroke:#fcfcfb}.f-ink{fill:#0b0b0b}.s-ink{stroke:#0b0b0b}.f-ink2{fill:#52514e}.s-ink2{stroke:#52514e}.f-muted{fill:#898781}.s-muted{stroke:#898781}.f-grid{fill:#e1e0d9}.s-grid{stroke:#e1e0d9}.f-axis{fill:#c3c2b7}.s-axis{stroke:#c3c2b7}.f-s1{fill:#2a78d6}.s-s1{stroke:#2a78d6}.f-s2{fill:#eb6834}.s-s2{stroke:#eb6834}.f-s3{fill:#1baf7a}.s-s3{stroke:#1baf7a}@media(prefers-color-scheme:dark){.f-surface{fill:#1a1a19}.s-surface{stroke:#1a1a19}.f-ink{fill:#f0efec}.s-ink{stroke:#f0efec}.f-ink2{fill:#c3c2b7}.s-ink2{stroke:#c3c2b7}.f-muted{fill:#898781}.s-muted{stroke:#898781}.f-grid{fill:#2c2c2a}.s-grid{stroke:#2c2c2a}.f-axis{fill:#383835}.s-axis{stroke:#383835}.f-s1{fill:#3987e5}.s-s1{stroke:#3987e5}.f-s2{fill:#d95926}.s-s2{stroke:#d95926}.f-s3{fill:#199e70}.s-s3{stroke:#199e70}}</style>
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="552" viewBox="0 0 720 552" role="img"><title>The story model learns to use its words</title><desc>150 iterations of 32 prompts with 8 stories each. The verifier counts the requested words.</desc><style>text{font-family:system-ui,-apple-system,'Segoe UI',sans-serif}.f-surface{fill:#fcfcfb}.s-surface{stroke:#fcfcfb}.f-ink{fill:#0b0b0b}.s-ink{stroke:#0b0b0b}.f-ink2{fill:#52514e}.s-ink2{stroke:#52514e}.f-muted{fill:#898781}.s-muted{stroke:#898781}.f-grid{fill:#e1e0d9}.s-grid{stroke:#e1e0d9}.f-axis{fill:#c3c2b7}.s-axis{stroke:#c3c2b7}.f-s1{fill:#2a78d6}.s-s1{stroke:#2a78d6}.f-s2{fill:#eb6834}.s-s2{stroke:#eb6834}.f-s3{fill:#1baf7a}.s-s3{stroke:#1baf7a}@media(prefers-color-scheme:dark){.f-surface{fill:#1a1a19}.s-surface{stroke:#1a1a19}.f-ink{fill:#f0efec}.s-ink{stroke:#f0efec}.f-ink2{fill:#c3c2b7}.s-ink2{stroke:#c3c2b7}.f-muted{fill:#898781}.s-muted{stroke:#898781}.f-grid{fill:#2c2c2a}.s-grid{stroke:#2c2c2a}.f-axis{fill:#55544f}.s-axis{stroke:#55544f}.f-s1{fill:#3987e5}.s-s1{stroke:#3987e5}.f-s2{fill:#d95926}.s-s2{stroke:#d95926}.f-s3{fill:#199e70}.s-s3{stroke:#199e70}}</style>
 <rect class="f-surface s-grid" x="0.5" y="0.5" width="719" height="551" rx="8" stroke-width="1"/>
 <text class="f-ink" x="24" y="31" font-size="14" text-anchor="start" font-weight="600">The story model learns to use its words</text>
 <text class="f-ink2" x="24" y="50" font-size="12" text-anchor="start">150 iterations of 32 prompts with 8 stories each. The verifier counts the requested words.</text>
 <line class="s-s2" x1="64" y1="74" x2="80" y2="74" stroke-width="2" stroke-linecap="round"/>
 <text class="f-ink2" x="86" y="78" font-size="12" text-anchor="start">GRPO</text>
-<line class="s-s3" x1="130.9" y1="74" x2="146.9" y2="74" stroke-width="2" stroke-linecap="round"/>
-<text class="f-ink2" x="152.9" y="78" font-size="12" text-anchor="start">reward only if the story ends</text>
-<line class="s-s1" x1="365.8" y1="74" x2="381.8" y2="74" stroke-width="2" stroke-linecap="round"/>
-<text class="f-ink2" x="387.8" y="78" font-size="12" text-anchor="start">LoRA with a KL penalty</text>
+<line class="s-s3" x1="136.6" y1="74" x2="152.6" y2="74" stroke-width="2" stroke-linecap="round"/>
+<text class="f-ink2" x="158.6" y="78" font-size="12" text-anchor="start">reward only if the story ends</text>
+<line class="s-s1" x1="336.4" y1="74" x2="352.4" y2="74" stroke-width="2" stroke-linecap="round"/>
+<text class="f-ink2" x="358.4" y="78" font-size="12" text-anchor="start">LoRA with a KL penalty</text>
 <text class="f-ink" x="64" y="112" font-size="12" text-anchor="start" font-weight="600">Requested words used, held-out prompts, greedy</text>
 <line class="s-grid" x1="64" y1="235.4" x2="654" y2="235.4" stroke-width="1" stroke-linecap="round"/>
 <text class="f-muted" x="56" y="239.4" font-size="11" text-anchor="end">40%</text>
@@ -25,7 +25,7 @@
 <circle class="f-s2 s-surface" cx="457.3" cy="137.8" r="4" stroke-width="2"/>
 <circle class="f-s2 s-surface" cx="555.7" cy="139" r="4" stroke-width="2"/>
 <circle class="f-s2 s-surface" cx="654" cy="136.4" r="4" stroke-width="2"/>
-<text class="f-ink" x="664" y="140.4" font-size="12" text-anchor="start">93%</text>
+<text class="f-ink s-surface" x="664" y="140.4" font-size="12" text-anchor="start" stroke-width="4" stroke-linejoin="round" paint-order="stroke">93%</text>
 <path class="s-s3 " d="M64 240.3 L162.3 165.1 L260.7 147.6 L359 142.4 L457.3 139.4 L555.7 138.9 L654 136.9" fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
 <circle class="f-s3 s-surface" cx="64" cy="240.3" r="4" stroke-width="2"/>
 <circle class="f-s3 s-surface" cx="162.3" cy="165.1" r="4" stroke-width="2"/>
@@ -34,7 +34,6 @@
 <circle class="f-s3 s-surface" cx="457.3" cy="139.4" r="4" stroke-width="2"/>
 <circle class="f-s3 s-surface" cx="555.7" cy="138.9" r="4" stroke-width="2"/>
 <circle class="f-s3 s-surface" cx="654" cy="136.9" r="4" stroke-width="2"/>
-<text class="f-ink" x="664" y="140.9" font-size="12" text-anchor="start">93%</text>
 <path class="s-s1 " d="M64 240.3 L162.3 227.3 L260.7 219.3 L359 209.6 L457.3 200.3 L555.7 190.1 L654 182.3" fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
 <circle class="f-s1 s-surface" cx="64" cy="240.3" r="4" stroke-width="2"/>
 <circle class="f-s1 s-surface" cx="162.3" cy="227.3" r="4" stroke-width="2"/>
@@ -43,8 +42,8 @@
 <circle class="f-s1 s-surface" cx="457.3" cy="200.3" r="4" stroke-width="2"/>
 <circle class="f-s1 s-surface" cx="555.7" cy="190.1" r="4" stroke-width="2"/>
 <circle class="f-s1 s-surface" cx="654" cy="182.3" r="4" stroke-width="2"/>
-<text class="f-ink" x="664" y="186.3" font-size="12" text-anchor="start">69%</text>
-<text class="f-ink2" x="72" y="256.3" font-size="12" text-anchor="start">37%</text>
+<text class="f-ink s-surface" x="664" y="186.3" font-size="12" text-anchor="start" stroke-width="4" stroke-linejoin="round" paint-order="stroke">69%</text>
+<text class="f-ink2 s-surface" x="72" y="256.3" font-size="12" text-anchor="start" stroke-width="4" stroke-linejoin="round" paint-order="stroke">37.4%</text>
 <text class="f-ink" x="64" y="298" font-size="12" text-anchor="start" font-weight="600">Groups in which the replies differ in reward</text>
 <line class="s-grid" x1="64" y1="370" x2="654" y2="370" stroke-width="1" stroke-linecap="round"/>
 <text class="f-muted" x="56" y="374" font-size="11" text-anchor="end">0%</text>
